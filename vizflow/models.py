@@ -231,6 +231,7 @@ class SimulationDefinition(Base):
     description: Mapped[str] = mapped_column(String(1000), default="")
     position: Mapped[int] = mapped_column(Integer, default=0)
     configuration: Mapped[dict] = mapped_column(JSON, default=dict)
+    is_archived: Mapped[bool] = mapped_column(default=False)
     created_by: Mapped[str] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     edited_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

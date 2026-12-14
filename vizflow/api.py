@@ -899,6 +899,7 @@ def simulation_group_record(db: Session, group: SimulationGroup):
             "description": simulation.description,
             "position": simulation.position,
             "configuration": simulation.configuration or {},
+            "is_archived": simulation.is_archived,
             "dataset": simulation_dataset_record(db, dataset),
             "created_at": simulation.created_at,
             "edited_at": simulation.edited_at,
@@ -1011,6 +1012,8 @@ def create_simulation_input_run(simulation_id: str, body: SimulationInputRunCrea
     who.require("planner", "admin")
     simulation, dataset, dates, kpis = simulation_input_context(db, simulation_id, who)
     keys = {kpi["id"] for kpi in kpis}
+    if simulation.is_archived:
+        raise HTTPException(409, detail={"code": "simulation_archived"})
     if [row.get("date") for row in body.values] != dates:
         raise HTTPException(422, detail={"code": "run_dates_changed", "message": "Configuration changed. Reopen the run grid."})
     for row in body.values:
@@ -1035,13 +1038,15 @@ def update_simulation_configuration(simulation_id: str, body: SimulationConfigur
     group = db.get(SimulationGroup, simulation.simulation_group_id)
     scope = db.get(KPILibraryScope, group.library_scope_id)
     assert_unit(who.units, scope.unit_id)
+    if simulation.is_archived:
+        raise HTTPException(409, detail={"code": "simulation_archived"})
     simulation.configuration = {**(simulation.configuration or {}), **body.model_dump()}
     db.commit()
     return {"configuration": simulation.configuration}
 
 
-@router.delete("/simulations/{simulation_id}", status_code=204)
-def delete_simulation(simulation_id: str, db: Session = Depends(get_db), who: Principal = Depends(principal)):
+@router.post("/simulations/{simulation_id}/archive", status_code=200)
+def archive_simulation(simulation_id: str, db: Session = Depends(get_db), who: Principal = Depends(principal)):
     who.require("planner", "admin")
     simulation = db.get(SimulationDefinition, simulation_id)
     if not simulation:
@@ -1049,9 +1054,9 @@ def delete_simulation(simulation_id: str, db: Session = Depends(get_db), who: Pr
     group = db.get(SimulationGroup, simulation.simulation_group_id)
     scope = db.get(KPILibraryScope, group.library_scope_id)
     assert_unit(who.units, scope.unit_id)
-    db.delete(simulation)
+    simulation.is_archived = True
     db.commit()
-    return Response(status_code=204)
+    return {"id": simulation.id, "is_archived": True}
 
 
 @router.post("/simulations", status_code=201)

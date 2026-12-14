@@ -468,12 +468,18 @@ def test_historical_dataset_is_scenario_linked_and_gets_business_id():
     assert client.post(input_url, headers=HEADERS, json={"values": [{"date": day} for day in template["dates"]]}).status_code == 422
     assert client.post("/api/v1/simulations", headers=HEADERS,
                        json={**payload, "name": "NAMED SIMULATION"}).status_code == 409
-    deleted = client.delete(f"/api/v1/simulations/{simulation['id']}", headers=HEADERS)
-    assert deleted.status_code == 204
+    archived = client.post(f"/api/v1/simulations/{simulation['id']}/archive", headers=HEADERS)
+    assert archived.status_code == 200
+    assert archived.json()["is_archived"] is True
+    assert client.delete(f"/api/v1/simulations/{simulation['id']}", headers=HEADERS).status_code == 404
+    assert client.get(input_url, headers=HEADERS).json()["items"][0]["values"] == inputs
+    assert client.post(input_url, headers=HEADERS, json={"values": inputs, "description": "Archived simulation inputs"}).status_code == 409
     assert client.get(f"/api/v1/historical-datasets?scenario_definition_id={scenario_version_id}",
                       headers=HEADERS).json()["items"][0]["id"] == listed[0]["id"]
     workspace = client.get("/api/v1/simulation-groups", headers=HEADERS, params=context).json()
-    assert next(item for item in workspace["groups"] if item["id"] == group["id"])["simulations"] == []
+    retained = next(item for item in workspace["groups"] if item["id"] == group["id"])["simulations"]
+    assert retained[0]["id"] == simulation["id"]
+    assert retained[0]["is_archived"] is True
 
     mismatch = client.post(
         "/api/v1/historical-datasets",

@@ -52,6 +52,9 @@ def ensure_demo_schema_compatibility():
     if "simulation_definitions" not in inspector.get_table_names():
         return
     columns = {item["name"] for item in inspector.get_columns("simulation_definitions")}
+    if "is_archived" not in columns:
+        with demo_engine.begin() as connection:
+            connection.exec_driver_sql("ALTER TABLE simulation_definitions ADD COLUMN is_archived BOOLEAN NOT NULL DEFAULT 0")
     if "configuration" not in columns:
         with demo_engine.begin() as connection:
             connection.exec_driver_sql("ALTER TABLE simulation_definitions ADD COLUMN configuration JSON NOT NULL DEFAULT '{}'")
@@ -79,6 +82,7 @@ def ensure_demo_schema_compatibility():
                 description VARCHAR(1000) NOT NULL DEFAULT '',
                 position INTEGER NOT NULL DEFAULT 0,
                 configuration JSON NOT NULL DEFAULT '{}',
+                is_archived BOOLEAN NOT NULL DEFAULT 0,
                 created_by VARCHAR(100) NOT NULL,
                 created_at DATETIME NOT NULL,
                 edited_at DATETIME NOT NULL,
@@ -87,8 +91,8 @@ def ensure_demo_schema_compatibility():
                 FOREIGN KEY(historical_dataset_id) REFERENCES historical_datasets (id) ON DELETE RESTRICT
             );
             INSERT INTO simulation_definitions
-                (id, simulation_group_id, historical_dataset_id, name, description, position, configuration, created_by, created_at, edited_at)
-            SELECT id, simulation_group_id, historical_dataset_id, name, description, position, configuration, created_by, created_at, edited_at
+                (id, simulation_group_id, historical_dataset_id, name, description, position, configuration, is_archived, created_by, created_at, edited_at)
+            SELECT id, simulation_group_id, historical_dataset_id, name, description, position, configuration, is_archived, created_by, created_at, edited_at
             FROM simulation_definitions_legacy;
             DROP TABLE simulation_definitions_legacy;
             CREATE INDEX ix_simulation_definitions_simulation_group_id
