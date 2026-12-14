@@ -1,3 +1,4 @@
+import {BrandStrip} from './Branding'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { init, use } from 'echarts/core'
 import type { EChartsOption } from 'echarts'
@@ -133,7 +134,7 @@ export function DatasetEda({ dataset, kpis, onClose, sidePanel = false }: {
     grid: { left: 72, right: 22, top: 25, bottom: 36 },
     xAxis: { type: 'category', data: rows.map(row => row.date), axisLabel: { hideOverlap: true } },
     yAxis: { type: 'value', scale: true, name: kpi?.unit },
-    series: [{ type: 'line', data: series, color: '#1464d2', showSymbol: rows.length <= 60 }],
+    series: [{ type: 'line', data: series, color: '#213a8f', showSymbol: rows.length <= 60 }],
   }
   const distribution: EChartsOption = {
     tooltip: { trigger: 'axis', renderMode: 'richText' },
@@ -142,7 +143,7 @@ export function DatasetEda({ dataset, kpis, onClose, sidePanel = false }: {
       ? `${format(min + i * width)}–${format(i === binCount - 1 ? max : min + (i + 1) * width)}`
       : format(min)), axisLabel: { hideOverlap: true } },
     yAxis: { type: 'value', name: 'Rows', minInterval: 1 },
-    series: [{ type: 'bar', data: bins, color: '#317e85' }],
+    series: [{ type: 'bar', data: bins, color: '#263c8a' }],
   }
   const scatter: EChartsOption = {
     tooltip: { trigger: 'item', renderMode: 'richText', formatter: params => {
@@ -152,7 +153,7 @@ export function DatasetEda({ dataset, kpis, onClose, sidePanel = false }: {
     grid: { left: 72, right: 22, top: 25, bottom: 50 },
     xAxis: { type: 'value', scale: true, name: `${kpi?.name}${kpi?.unit ? ` (${kpi.unit})` : ''}`, nameLocation: 'middle', nameGap: 30 },
     yAxis: { type: 'value', scale: true, name: comparison?.unit },
-    series: [{ type: 'scatter', data: scatterPairs, symbolSize: 9, color: '#6b52c7' }],
+    series: [{ type: 'scatter', data: scatterPairs, symbolSize: 9, color: '#36c3ff' }],
   }
   const correlationMatrix: EChartsOption = {
     tooltip: { position: 'top', renderMode: 'richText', formatter: params => {
@@ -162,7 +163,7 @@ export function DatasetEda({ dataset, kpis, onClose, sidePanel = false }: {
     grid: { left: 110, right: 24, top: 18, bottom: 96 },
     xAxis: { type: 'category', data: kpis.map(item => item.name), axisLabel: { rotate: 40, interval: 0 } },
     yAxis: { type: 'category', data: kpis.map(item => item.name), axisLabel: { interval: 0 } },
-    visualMap: { min: -1, max: 1, calculable: false, orient: 'horizontal', left: 'center', bottom: 2, inRange: { color: ['#b33a3a', '#f5f7fa', '#1667b1'] } },
+    visualMap: { min: -1, max: 1, calculable: false, orient: 'horizontal', left: 'center', bottom: 2, inRange: { color: ['#c71618', '#f5f7fa', '#213a8f'] } },
     series: [{ type: 'heatmap', data: matrix, label: { show: kpis.length <= 10, formatter: params => {
       const value = (params as unknown as { value: [number, number, number | null] }).value[2]
       return value === null ? '—' : value.toFixed(2)
@@ -170,7 +171,7 @@ export function DatasetEda({ dataset, kpis, onClose, sidePanel = false }: {
   }
 
   return <dialog ref={dialog} className={`dataset-eda ${sidePanel ? 'eda-side-panel' : ''}`} aria-labelledby="eda-title"
-    onCancel={event => { event.preventDefault(); onClose() }}>
+    onCancel={event => { event.preventDefault(); onClose() }}><BrandStrip/>
     <header>
       <div>
         <h2 id="eda-title">Exploratory data analysis</h2>

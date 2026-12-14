@@ -1,6 +1,8 @@
 # VizFlow OpsSim
 
-GenAI Ops Simulator: configure KPIs, build versioned mappings and scenarios, create historical datasets, explore EDA, and prepare simulation groups and named simulation runs with predictor inputs.
+GenAI Operational Simulator: configure KPIs, build versioned mappings and scenarios, create historical datasets, explore EDA, and prepare simulation groups and named simulation runs with predictor inputs.
+
+The interface uses JSW Steel branding with a readable, blue-led SaaS theme. Open **Documentation → User Guide** for the illustrated business-user setup walkthrough. Developed by VJNR MoM Team.
 
 ## Run in one command (Docker)
 
@@ -11,6 +13,8 @@ docker compose up --build -d
 ```
 
 Open [VizFlow OpsSim](http://localhost:8080/#workbook). No local Python or Node installation is needed.
+
+The Docker web image includes the current UI, bundled JSW logo, and user-guide screenshots; no external font service is required.
 
 The command builds the UI and API, applies database migrations, initializes starter KPI data on an empty primary database, initializes a separate demo database on first startup, and starts the background worker. Switch between primary and demo in **Admin settings**; use **Demo setup** to recreate demo data. Create scenario datasets through Data Creation.
 

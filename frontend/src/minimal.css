@@ -1,0 +1,180 @@
+/* Quiet, system-native typography; no remote font dependency. */
+:root{font-family:ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:#242424;background:#fff;font-synthesis:none}
+body{line-height:1.5}
+button,input,select,textarea{font-family:inherit}
+.topbar{background:#fff;color:#242424;border-bottom:1px solid #e8e8e8;box-shadow:none}
+.brand-mark{background:#f2f2f2;color:#242424;border-radius:8px}
+.create{background:#f4f4f4;color:#242424;border:1px solid #e5e5e5;border-radius:8px;font-weight:500}
+.global-search input{background:#f7f7f7;border:1px solid #e5e5e5;color:#242424;border-radius:8px}
+.global-search input::placeholder{color:#777}
+.global-search input:focus{color:#242424;border-color:#888}
+.top-actions button{color:#555}
+.top-actions button:hover{background:#f2f2f2}
+.avatar,.project-icon{background:#e9e9e9;color:#454545}
+.app-shell>aside{background:#f9f9f9;border-color:#e8e8e8}
+.project-icon{border-radius:9px}
+nav a,.nav-group a{color:#555;font-weight:400;border-radius:8px}
+nav a.active,nav a.active span{background:#ececec;color:#171717}
+nav a:hover,.nav-group a:hover{background:#f0f0f0}
+h1,h2,h3,.drawer h2{color:#202020;font-weight:600;letter-spacing:-.025em}
+h1{font-size:28px}
+.subtitle,.breadcrumbs,.project small{color:#737373}
+.primary{background:#242424;border-radius:8px;font-weight:500;text-decoration:none}
+.primary:hover{background:#444}
+.secondary,.close{background:#f3f3f3;color:#444;border-radius:8px;font-weight:500}
+th{background:#fafafa;color:#666;letter-spacing:.025em;font-weight:500}
+td{color:#444;border-color:#eeeeee}
+.table-wrap{border-color:#e5e5e5;border-radius:8px}
+tbody tr:hover{background:#fafafa}
+input,select,textarea{accent-color:#444}
+.fields input,.fields select,.search input,.toolbar select{background:#fff;border-color:#ddd;border-radius:7px}
+.fields input:focus,.fields select:focus,.search input:focus,.toolbar select:focus{border-color:#777;outline:2px solid #ddd;outline-offset:1px}
+button:focus-visible,a:focus-visible{outline:2px solid #777;outline-offset:3px}
+.drawer{box-shadow:-4px 0 20px #00000012}
+.guide-layout{gap:40px}
+.guide-toc{border:0;border-radius:8px;background:#fafafa;padding:16px 12px}
+.guide-toc button{color:#666;font-size:13px;font-weight:400}
+.guide-toc button:hover{background:#eee;color:#222}
+.guide-eyebrow{color:#888;font-weight:500;letter-spacing:.04em}
+.guide-section{border-color:#eee;padding-bottom:36px;margin-bottom:36px}
+.guide-section h2{font-size:23px;font-weight:600}
+.guide-section p,.guide-section li,.guide-section dd{color:#4a4a4a;font-size:15px;line-height:1.85}
+.guide-section a{color:#333;text-decoration:underline;text-underline-offset:3px}
+.guide-note,.guide-tip,.guide-example{background:#f7f7f7;color:#444;border-left:2px solid #ccc;border-radius:0 8px 8px 0;font-weight:400}
+.guide-screenshot{border-color:#e8e8e8;border-radius:8px;background:#fafafa}
+.guide-screenshot figcaption{color:#777;border-color:#eee}
+.guide-section th{background:#fafafa;color:#777}
+.guide-section td{color:#555}
+.workbook-stage{box-shadow:none}
+
+/* JSW Steel website palette. Typography and spacing above stay unchanged. */
+:root{--jsw-blue:#213a8f;--jsw-red:#c71618;--jsw-sky:#36c3ff;--jsw-ink:#0f1011;--jsw-muted:#768089;--jsw-line:#dfe3e6;--jsw-tint:#edf6fc;color:var(--jsw-ink)}
+.topbar{background:var(--jsw-blue);color:#fff;border-bottom:3px solid var(--jsw-red)}
+.brand-mark{background:#fff;color:var(--jsw-blue)}
+.create{background:#fff;color:var(--jsw-blue);border-color:#fff}
+.global-search input{background:#ffffff14;border-color:#ffffff60;color:#fff}
+.global-search input::placeholder{color:#fff}
+.global-search input:focus{background:#fff;color:var(--jsw-ink);border-color:var(--jsw-sky)}
+.top-actions button{color:#fff}
+.top-actions button:hover{background:#ffffff20}
+.avatar{background:var(--jsw-sky);color:var(--jsw-blue)}
+.project-icon{background:var(--jsw-blue);color:#fff}
+.app-shell>aside{background:#f9f9f9;border-color:var(--jsw-line)}
+nav a,.nav-group a{color:#404040}
+nav a.active,nav a.active span{background:var(--jsw-tint);color:var(--jsw-blue)}
+nav a.active{box-shadow:inset 3px 0 var(--jsw-red)}
+nav a:hover,.nav-group a:hover{background:var(--jsw-tint);color:var(--jsw-blue)}
+h1,h2,h3,.drawer h2{color:var(--jsw-blue)}
+.subtitle,.breadcrumbs,.project small{color:#64717d}
+.primary{background:var(--jsw-blue);color:#fff}
+.primary:hover{background:#172b70}
+.secondary,.close{background:var(--jsw-tint);color:var(--jsw-blue)}
+th{background:#f6f9fc;color:var(--jsw-blue)}
+td{color:#404040;border-color:#eef1f4}
+.table-wrap{border-color:var(--jsw-line)}
+tbody tr:hover{background:#f6fdff}
+input,select,textarea{accent-color:var(--jsw-blue)}
+.fields input,.fields select,.search input,.toolbar select{border-color:var(--jsw-line)}
+.fields input:focus,.fields select:focus,.search input:focus,.toolbar select:focus{border-color:var(--jsw-blue);outline-color:#36c3ff60}
+button:focus-visible,a:focus-visible{outline-color:var(--jsw-blue)}
+.guide-toc{background:#f6f9fc}
+.guide-toc button{color:#404040}
+.guide-toc button:hover{background:var(--jsw-tint);color:var(--jsw-blue)}
+.guide-eyebrow{color:var(--jsw-red)}
+.guide-section{border-color:var(--jsw-line)}
+.guide-section a{color:var(--jsw-blue)}
+.guide-note,.guide-tip,.guide-example{background:#f6fdff;color:#404040;border-left-color:var(--jsw-sky)}
+.guide-note{background:var(--jsw-tint);border-left-color:var(--jsw-blue)}
+.guide-example{border-left-color:var(--jsw-red)}
+.guide-screenshot{border-color:var(--jsw-line)}
+.guide-section th{background:#f6f9fc;color:var(--jsw-blue)}
+.workbook-stage.blue>header,.workbook-stage.purple>header,.workbook-stage.green>header{background:var(--jsw-tint);color:var(--jsw-blue)}
+.workbook-stage.blue,.workbook-stage.purple,.workbook-stage.green{border-color:var(--jsw-line)}
+.workbook-stage header{border-top:3px solid var(--jsw-blue)}
+.workbook-stage.purple header{border-top-color:var(--jsw-red)}
+.workbook-stage.green header{border-top-color:var(--jsw-sky)}
+.data-variable-panel.y .data-variable-head{background:#f6fdff}
+.data-variable-panel.y .data-variable-head>span{background:var(--jsw-blue)}
+.data-variable-panel.y{border-top:2px solid var(--jsw-sky)}
+.kpi-name small,.search kbd,footer{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+/* Shared JSW header treatment across pages and overlays. */
+.topbar{height:72px;background:#fff;color:var(--jsw-blue);border-bottom:3px solid var(--jsw-red);gap:20px}
+.app-shell{grid-template-rows:72px 1fr}
+.app-shell>aside{min-height:calc(100vh - 72px)}
+.brand{gap:20px;min-width:310px}
+.jsw-logo{display:block;width:144px;height:45px;object-fit:contain;flex-shrink:0}
+.brand-product{border-left:1px solid var(--jsw-line);padding-left:20px;color:var(--jsw-blue);font-weight:600;white-space:nowrap;font-size:14px}
+.brand-product small{display:block;color:#768089;font-weight:400;font-size:11px;margin-top:2px}
+.create{background:var(--jsw-blue);color:#fff;border:0}
+.global-search input{background:#f9f9f9;color:#404040;border-color:var(--jsw-line)}
+.global-search input::placeholder{color:#768089}
+.top-actions button{color:var(--jsw-blue)}
+.top-actions button:hover{background:var(--jsw-tint)}
+.project-icon{font-size:12px;font-style:italic}
+.jsw-brand-strip{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-shrink:0;min-height:60px;padding:0 0 12px;margin-bottom:20px;background:#fff;border-bottom:2px solid var(--jsw-red);color:var(--jsw-blue);text-align:left}
+.jsw-brand-strip img{display:block;width:112px;height:35px;object-fit:contain}
+.jsw-brand-strip>span{font-family:inherit;font-size:13px;font-weight:600;line-height:1.4}
+.jsw-brand-strip small{display:block;font-size:10px;color:#768089;font-weight:400;margin-top:2px}
+:is(.drawer,.history-drawer,.mapping-preview,.simulation-dialog,.dataset-explore-panel,.distribution-dialog,dialog.dataset-eda){font-family:inherit;background:#fff;color:var(--jsw-ink);border-color:var(--jsw-line);box-shadow:0 12px 40px #213a8f20}
+:is(.drawer,.history-drawer,.mapping-preview,.simulation-dialog,.dataset-explore-panel,.distribution-dialog,dialog.dataset-eda) :is(h2,h3){color:var(--jsw-blue);font-weight:600}
+:is(.simulation-dialog,.distribution-dialog,.dataset-explore-panel,.dataset-eda)>header{padding-bottom:14px;margin-bottom:16px;border-bottom:1px solid var(--jsw-line)}
+:is(.simulation-dialog,.distribution-dialog,.dataset-explore-panel,.dataset-eda)>header button,.data-variable-title>button{background:var(--jsw-tint);color:var(--jsw-blue);border:0;border-radius:7px}
+:is(.simulation-dialog,.distribution-dialog,.drawer,.history-drawer) :is(input,select,textarea){font-family:inherit;border-color:var(--jsw-line);border-radius:7px}
+:is(.simulation-dialog,.distribution-dialog) footer{border-top:1px solid var(--jsw-line);padding-top:16px}
+.history-drawer{grid-row:auto;min-height:0}
+.mapping-preview>.jsw-brand-strip{padding:16px 20px 12px;margin-bottom:0}
+.guide-lightbox .jsw-brand-strip{padding:10px 16px;margin:0}
+.guide-lightbox .jsw-brand-strip img{width:112px;height:35px;box-shadow:none}
+.guide-lightbox figure>img{max-height:calc(100vh - 205px)}
+dialog.dataset-eda>.jsw-brand-strip{padding:16px 22px 12px;margin-bottom:0}
+.dataset-eda-link{color:var(--jsw-blue)}
+.brand-product{white-space:normal;line-height:1.4;max-width:360px}
+.workspace>small{margin:0 0 4px;font-size:11px;color:#768089}
+.workspace>strong{font-weight:500;color:var(--jsw-blue);font-size:12px}
+.guide-toc{top:95px}
+@media(max-width:900px){.brand{min-width:0}.topbar .brand-product{display:none}.jsw-logo{width:128px;height:40px}}
+@media(max-width:600px){.topbar{height:64px;padding:0 12px;gap:12px}.jsw-logo{width:112px;height:35px}.topbar .brand-product{display:none}.jsw-brand-strip{gap:12px}.jsw-brand-strip>span{font-size:12px}}
+
+/* Inset JSW logo header. */
+.app-shell{grid-template-rows:98px 1fr}
+.topbar{display:grid;grid-template-rows:78px;gap:0;height:78px;top:12px;margin:12px 20px 8px;padding:0;background:transparent;border:0;box-shadow:0 4px 16px #213a8f0c;border-radius:16px;overflow:hidden}
+.header-main{display:flex;align-items:center;gap:24px;padding:12px 28px;background:#fff;border:1px solid #e4e4e4;border-radius:14px;min-width:0}
+.header-main .brand{min-width:0;gap:24px;flex:1}
+.header-main .jsw-logo{width:160px;height:50px}
+.header-main .brand-product{max-width:340px;border:0;padding:0;color:#2a2a2a;font-size:15px}
+.header-main .create{border-radius:24px;padding:10px 20px}
+.header-main .global-search{margin-left:auto}
+.app-shell>aside{min-height:calc(100vh - 98px)}
+.guide-toc{top:114px}
+.guide-section{scroll-margin-top:114px}
+
+/* Generous, consistent edge clearance for every popup and side panel. */
+:is(.simulation-dialog-backdrop,.distribution-backdrop,.mapping-preview-overlay,.overlay){padding:24px}
+:is(.simulation-dialog,.distribution-dialog){width:min(780px,calc(100vw - 48px));padding:32px 36px;border-radius:14px;max-height:calc(100dvh - 48px);overflow-y:auto}
+.distribution-dialog{width:min(860px,calc(100vw - 48px))}
+:is(.simulation-dialog,.distribution-dialog)>.jsw-brand-strip{padding:0 0 18px;margin:0 0 24px}
+.simulation-dialog>header{padding:0 0 20px;margin:0 0 24px}
+.simulation-dialog>:is(label,.simulation-dialog-dataset,.simulation-dialog-error){margin:20px 0}
+.simulation-dialog>label{font-size:14px;gap:9px}
+.simulation-dialog :is(input,textarea){padding:12px 14px}
+:is(.simulation-dialog,.distribution-dialog)>footer{padding:20px 0 0;margin:24px 0 0;background:#fff;position:static}
+.distribution-options{margin:22px 0;gap:10px;max-height:300px}
+.distribution-options button{padding:10px 8px}
+.distribution-range{gap:18px;margin-top:18px}
+@media(max-width:600px){.app-shell{grid-template-rows:82px 1fr}.topbar{height:66px;grid-template-rows:66px}.guide-section{scroll-margin-top:94px}}
+.drawer{width:min(560px,100%);height:100%;max-height:calc(100dvh - 48px);padding:32px;border-radius:14px}
+.history-drawer{right:24px;top:24px;bottom:24px;height:calc(100% - 48px);width:min(540px,calc(100% - 48px));padding:28px;border-radius:14px;overflow:auto}
+.dataset-explore-panel{right:24px;top:24px;bottom:24px;width:min(1160px,calc(100vw - 48px));padding:32px;border-radius:14px}
+.dataset-explore-panel>.jsw-brand-strip{margin-bottom:24px}
+.mapping-preview{width:min(940px,calc(100vw - 48px));padding:32px;border-radius:14px;max-height:calc(100dvh - 48px)}
+.mapping-preview>.jsw-brand-strip{padding:0 0 18px;margin-bottom:20px}
+.mapping-preview>.data-variable-title{padding:12px 0 20px}
+.mapping-preview>.data-variable-grid{padding:20px 0 0;gap:24px}
+dialog.dataset-eda,dialog.dataset-eda.eda-side-panel{inset:24px 24px 24px auto;width:min(1160px,calc(100vw - 48px));max-width:calc(100vw - 48px);height:calc(100dvh - 48px);max-height:calc(100dvh - 48px);padding:32px;border-radius:14px}
+dialog.dataset-eda>.jsw-brand-strip{padding:0 0 18px;margin-bottom:24px}
+dialog.dataset-eda>header{padding:0 0 20px}
+.dataset-eda>.eda-body{padding:16px 0 0}
+@media(max-width:1000px){.header-main{gap:16px;padding:12px 20px}.header-main .brand-product{font-size:13px;max-width:240px}.header-main .global-search input{width:150px}}
+@media(max-width:600px){.app-shell{grid-template-rows:108px 1fr}.topbar{height:96px;margin:8px;top:8px;grid-template-rows:30px 66px}.header-utility{padding:0 14px;font-size:9px}.header-utility>span:first-child{display:none}.header-utility{justify-content:flex-end}.header-main{padding:8px 14px;gap:12px}.header-main .jsw-logo{width:128px;height:40px}.header-main .top-actions{margin-left:auto}.guide-section{scroll-margin-top:120px}:is(.simulation-dialog-backdrop,.distribution-backdrop,.mapping-preview-overlay,.overlay){padding:12px}:is(.simulation-dialog,.distribution-dialog,.mapping-preview){width:calc(100vw - 24px);padding:24px;max-height:calc(100dvh - 24px)}.drawer{padding:24px;max-height:calc(100dvh - 24px)}.dataset-explore-panel,.history-drawer,dialog.dataset-eda,dialog.dataset-eda.eda-side-panel{inset:12px 12px 12px auto;width:calc(100vw - 24px);max-width:calc(100vw - 24px);height:calc(100dvh - 24px);max-height:calc(100dvh - 24px);padding:24px}.distribution-options{gap:6px}.distribution-options button{padding:8px 4px}}
+@media(max-width:600px){.app-shell{grid-template-rows:82px 1fr}.topbar{height:66px;grid-template-rows:66px}.guide-section{scroll-margin-top:94px}}
