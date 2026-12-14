@@ -6,7 +6,10 @@ import pytest
 
 _test_db_fd, _test_db_path = tempfile.mkstemp(prefix="vizflow-test-", suffix=".db")
 os.close(_test_db_fd)
+_test_demo_db_fd, _test_demo_db_path = tempfile.mkstemp(prefix="vizflow-demo-test-", suffix=".db")
+os.close(_test_demo_db_fd)
 os.environ["DATABASE_URL"] = f"sqlite:///{_test_db_path}"
+os.environ["DEMO_DATABASE_URL"] = f"sqlite:///{_test_demo_db_path}"
 
 from vizflow.cli.seed import seed
 from vizflow.db import Base, engine
@@ -20,3 +23,4 @@ def clean_database():
     yield
     engine.dispose()
     os.unlink(_test_db_path)
+    os.unlink(_test_demo_db_path)

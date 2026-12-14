@@ -58,6 +58,14 @@
 .eda-body section { margin-bottom: 14px; }
 .eda-body ul { margin: 0; padding-left: 20px; }
 .eda-body li + li { margin-top: 6px; }
-.eda-chart { width: 100%; height: 220px; }
+.eda-chart { width: 100%; height: 260px; }
+.eda-section-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.eda-section-heading label { display: grid; gap: 5px; min-width: 190px; font-weight: 600; }
+.eda-section-heading select { width: 100%; padding: 7px 28px 7px 8px; }
 .eda-body table { width: 100%; border-collapse: collapse; margin-top: 10px; }
 .eda-body th, .eda-body td { text-align: left; padding: 8px 4px; border-bottom: 1px solid #e4eaf1; }
+
+@media (max-width: 560px) {
+  .eda-section-heading { display: block; }
+  .eda-section-heading label { margin-top: 10px; }
+}

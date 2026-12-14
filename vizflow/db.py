@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from fastapi import Header
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from .config import ROOT, get_settings
@@ -35,13 +35,81 @@ def _engine(url: str):
 
 engine = _engine(get_settings().database_url)
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
-demo_engine = _engine(f"sqlite:///{ROOT / 'data' / 'vizflow-demo.db'}")
+demo_engine = _engine(get_settings().demo_database_url)
 DemoSessionLocal = sessionmaker(demo_engine, expire_on_commit=False)
+
+
+def ensure_demo_schema_compatibility():
+    """Apply small SQLite-only compatibility upgrades without resetting demo data."""
+    inspector = inspect(demo_engine)
+    if "simulation_input_runs" in inspector.get_table_names():
+        if "name" not in {column["name"] for column in inspector.get_columns("simulation_input_runs")}:
+            with demo_engine.begin() as connection:
+                connection.exec_driver_sql("ALTER TABLE simulation_input_runs ADD COLUMN name VARCHAR(200) NOT NULL DEFAULT ''")
+        if "description" not in {column["name"] for column in inspector.get_columns("simulation_input_runs")}:
+            with demo_engine.begin() as connection:
+                connection.exec_driver_sql("ALTER TABLE simulation_input_runs ADD COLUMN description VARCHAR(1000) NOT NULL DEFAULT ''")
+    if "simulation_definitions" not in inspector.get_table_names():
+        return
+    columns = {item["name"] for item in inspector.get_columns("simulation_definitions")}
+    if "configuration" not in columns:
+        with demo_engine.begin() as connection:
+            connection.exec_driver_sql("ALTER TABLE simulation_definitions ADD COLUMN configuration JSON NOT NULL DEFAULT '{}'")
+    if "description" not in columns:
+        with demo_engine.begin() as connection:
+            connection.exec_driver_sql(
+                "ALTER TABLE simulation_definitions ADD COLUMN description VARCHAR(1000) NOT NULL DEFAULT ''"
+            )
+        inspector = inspect(demo_engine)
+    constraints = {item.get("name") for item in inspector.get_unique_constraints("simulation_definitions")}
+    if "uq_simulation_dataset" not in constraints:
+        return
+    connection = demo_engine.raw_connection()
+    try:
+        connection.executescript(
+            """
+            PRAGMA foreign_keys=OFF;
+            BEGIN;
+            ALTER TABLE simulation_definitions RENAME TO simulation_definitions_legacy;
+            CREATE TABLE simulation_definitions (
+                id VARCHAR(36) NOT NULL PRIMARY KEY,
+                simulation_group_id VARCHAR(36) NOT NULL,
+                historical_dataset_id VARCHAR(36) NOT NULL,
+                name VARCHAR(200) NOT NULL,
+                description VARCHAR(1000) NOT NULL DEFAULT '',
+                position INTEGER NOT NULL DEFAULT 0,
+                configuration JSON NOT NULL DEFAULT '{}',
+                created_by VARCHAR(100) NOT NULL,
+                created_at DATETIME NOT NULL,
+                edited_at DATETIME NOT NULL,
+                CONSTRAINT uq_simulation_group_name UNIQUE (simulation_group_id, name),
+                FOREIGN KEY(simulation_group_id) REFERENCES simulation_groups (id) ON DELETE CASCADE,
+                FOREIGN KEY(historical_dataset_id) REFERENCES historical_datasets (id) ON DELETE RESTRICT
+            );
+            INSERT INTO simulation_definitions
+                (id, simulation_group_id, historical_dataset_id, name, description, position, configuration, created_by, created_at, edited_at)
+            SELECT id, simulation_group_id, historical_dataset_id, name, description, position, configuration, created_by, created_at, edited_at
+            FROM simulation_definitions_legacy;
+            DROP TABLE simulation_definitions_legacy;
+            CREATE INDEX ix_simulation_definitions_simulation_group_id
+                ON simulation_definitions (simulation_group_id);
+            CREATE INDEX ix_simulation_definitions_historical_dataset_id
+                ON simulation_definitions (historical_dataset_id);
+            COMMIT;
+            PRAGMA foreign_keys=ON;
+            """
+        )
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
 
 
 def get_db(x_data_mode: str = Header(default="primary")):
     session_factory = DemoSessionLocal if x_data_mode == "demo" else SessionLocal
     if x_data_mode == "demo":
         Base.metadata.create_all(demo_engine)
+        ensure_demo_schema_compatibility()
     with session_factory() as session:
         yield session

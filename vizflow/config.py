@@ -10,6 +10,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore")
 
     database_url: str = f"sqlite:///{ROOT / 'data' / 'vizflow.db'}"
+    demo_database_url: str = f"sqlite:///{ROOT / 'data' / 'vizflow-demo.db'}"
     vizflow_provider: str = "deterministic"
     vizflow_timezone: str = "Asia/Kolkata"
     vizflow_plant_day_hour: int = 0

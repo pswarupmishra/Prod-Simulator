@@ -1,6 +1,30 @@
-# VizFlow KPI Simulation Workbench
+# VizFlow OpsSim
 
-Local-first planning and conditional forecasting for daily plant KPIs. A planner selects exactly three targets, supplies a complete future plan for every remaining KPI, and receives three aligned forecasts.
+GenAI Ops Simulator: configure KPIs, build versioned mappings and scenarios, create historical datasets, explore EDA, and prepare simulation groups and named simulation runs with predictor inputs.
+
+## Run in one command (Docker)
+
+Install Docker Desktop (or Docker Engine with Compose v2), clone this repository, and run from its root:
+
+```bash
+docker compose up --build -d
+```
+
+Open [VizFlow OpsSim](http://localhost:8080/#workbook). No local Python or Node installation is needed.
+
+The command builds the UI and API, applies database migrations, initializes starter KPI data on an empty primary database, initializes a separate demo database on first startup, and starts the background worker. Switch between primary and demo in **Admin settings**; use **Demo setup** to recreate demo data. Create scenario datasets through Data Creation.
+
+Both SQLite databases persist in the `vizflow-data` Docker volume. Existing local `data/*.db` files are not copied into the image or uploaded to GitHub. Existing container data is preserved when restarting or rebuilding.
+
+```bash
+docker compose logs -f       # view logs
+docker compose down          # stop; keep database volume
+docker compose up --build -d  # rebuild and start after pulling updates
+```
+
+If port 8080 is occupied: `WEB_PORT=8081 docker compose up --build -d` and open http://localhost:8081. Avoid `docker compose down -v` unless you intend to permanently remove the container databases.
+
+The Docker setup uses the deterministic forecasting provider. The optional Apple Silicon MLX provider is a local-host feature and is not included in the Linux container. Saved simulation run inputs are preparation data; future Y values remain pending until predictions are available.
 
 ## Quick start
 
@@ -10,8 +34,7 @@ Prerequisites: Python 3.11+, Node 20+, npm.
 python3.11 -m venv .venv
 source .venv/bin/activate
 pip install -e '.[dev]'
-python -m alembic upgrade head
-python -m vizflow.cli.seed --days 365
+python -m vizflow.cli.bootstrap
 uvicorn vizflow.main:app --reload
 ```
 
@@ -31,16 +54,6 @@ npm run dev
 ```
 
 Open http://localhost:5173. Demo requests use headers `X-User-Id: demo-planner`, `X-Role: planner`, and `X-Units: HSM-2`.
-
-## Docker
-
-Start the API, background worker, and web UI with:
-
-```bash
-docker compose up --build
-```
-
-Open http://localhost:8080. The primary and demo SQLite databases are persisted in the `vizflow-data` volume. The demo database remains separate from the primary database, including after a future primary-database migration to PostgreSQL.
 
 ## Configuration
 

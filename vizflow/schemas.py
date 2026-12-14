@@ -127,6 +127,7 @@ class ScenarioDefinitionCreate(BaseModel):
 
 class HistoricalDatasetCreate(BaseModel):
     scenario_definition_id: str = Field(min_length=36, max_length=36)
+    description: str = Field(default="", max_length=1000)
     start_date: date
     end_date: date
     interval: Literal["day", "month", "quarter", "year"]
@@ -140,6 +141,38 @@ class HistoricalDatasetCreate(BaseModel):
         if start and value < start:
             raise ValueError("end_date must be on or after start_date")
         return value
+
+
+class SimulationGroupCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
+    description: str = Field(default="", max_length=1000)
+    site: str = Field(min_length=1, max_length=100)
+    process: str = Field(min_length=1, max_length=100)
+    plant: str = Field(min_length=1, max_length=100)
+
+
+class SimulationDefinitionCreate(BaseModel):
+    simulation_group_id: str = Field(min_length=36, max_length=36)
+    historical_dataset_id: str = Field(min_length=36, max_length=36)
+    name: str = Field(min_length=1, max_length=200)
+    description: str = Field(default="", max_length=1000)
+
+
+class SimulationConfigurationUpdate(BaseModel):
+    number_of_periods: int = Field(ge=1)
+
+
+class SimulationInputRunCreate(BaseModel):
+    values: list[dict]
+    name: str = Field(default="", max_length=200)
+    description: str = Field(min_length=1, max_length=1000)
+
+    @field_validator("description")
+    @classmethod
+    def nonblank_description(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Description is required")
+        return value.strip()
 
 
 class RevisionCreate(BaseModel):

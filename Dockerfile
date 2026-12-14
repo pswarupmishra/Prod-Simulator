@@ -15,4 +15,4 @@ RUN mkdir -p /app/data
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "alembic upgrade head && uvicorn vizflow.main:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "python -m vizflow.cli.bootstrap && exec uvicorn vizflow.main:app --host 0.0.0.0 --port 8000"]

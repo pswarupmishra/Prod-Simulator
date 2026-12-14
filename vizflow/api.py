@@ -1,6 +1,9 @@
 import hashlib
 import io
-from datetime import datetime, timedelta, timezone
+import math
+from calendar import monthrange
+from datetime import date, datetime, timedelta, timezone
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Response, UploadFile
 from openpyxl import Workbook, load_workbook
@@ -23,6 +26,9 @@ from .models import (
     RunStatus,
     ScenarioDefinition,
     ScenarioRevision,
+    SimulationDefinition,
+    SimulationGroup,
+    SimulationInputRun,
     SimulationVariableConfig,
     Snapshot,
 )
@@ -36,6 +42,10 @@ from .schemas import (
     RunCreate,
     ScenarioCreate,
     ScenarioDefinitionCreate,
+    SimulationConfigurationUpdate,
+    SimulationDefinitionCreate,
+    SimulationGroupCreate,
+    SimulationInputRunCreate,
     SimulationVariableConfigCreate,
 )
 from .services import assert_unit, catalogue, create_snapshot, validate_revision
@@ -752,6 +762,7 @@ def historical_dataset_record(item: HistoricalDataset):
         "start_date": item.start_date,
         "end_date": item.end_date,
         "interval": item.interval,
+        "description": item.description,
         "values": item.values,
         "row_count": len(item.values),
         "source": item.source,
@@ -759,6 +770,22 @@ def historical_dataset_record(item: HistoricalDataset):
         "created_at": item.created_at,
         "edited_at": item.edited_at,
     }
+
+
+def dataset_period_dates(start: date, end: date, interval: str) -> list[date]:
+    dates: list[date] = []
+    current = start
+    step_months = {"month": 1, "quarter": 3, "year": 12}.get(interval)
+    while current <= end:
+        dates.append(current)
+        if interval == "day":
+            current += timedelta(days=1)
+            continue
+        month_index = current.month - 1 + step_months
+        year = current.year + month_index // 12
+        month = month_index % 12 + 1
+        current = date(year, month, min(start.day, monthrange(year, month)[1]))
+    return dates
 
 
 @router.get("/historical-datasets")
@@ -796,9 +823,19 @@ def create_historical_dataset(
     assert_unit(who.units, scope.unit_id)
     mapping = db.get(KPIMap, scenario.kpi_map_version_id)
     allowed_ids = set(mapping.x_kpi_ids + mapping.y_kpi_ids)
-    expected = {str(item["date"]) for item in body.values if "date" in item}
-    if len(expected) != len(body.values):
+    supplied_dates = [str(item["date"]) for item in body.values if "date" in item]
+    if len(set(supplied_dates)) != len(body.values):
         raise HTTPException(422, detail={"code": "duplicate_or_missing_dates"})
+    expected_dates = [item.isoformat() for item in dataset_period_dates(body.start_date, body.end_date, body.interval)]
+    if supplied_dates != expected_dates:
+        raise HTTPException(
+            422,
+            detail={
+                "code": "interval_date_mismatch",
+                "expected_rows": len(expected_dates),
+                "actual_rows": len(supplied_dates),
+            },
+        )
     for row in body.values:
         try:
             row_date = datetime.strptime(str(row.get("date")), "%Y-%m-%d").date()
@@ -825,6 +862,7 @@ def create_historical_dataset(
         start_date=body.start_date,
         end_date=body.end_date,
         interval=body.interval,
+        description=body.description,
         values=body.values,
         source=body.source,
         created_by=who.user_id,
@@ -832,6 +870,208 @@ def create_historical_dataset(
     db.add(item)
     db.commit()
     return historical_dataset_record(item)
+
+
+def simulation_dataset_record(db: Session, dataset: HistoricalDataset):
+    record = historical_dataset_record(dataset)
+    scenario = db.get(ScenarioDefinition, dataset.scenario_definition_id)
+    mapping = db.get(KPIMap, scenario.kpi_map_version_id)
+    definitions = {item.id: kpi_record(item) for item in db.scalars(select(KPIDefinition).where(KPIDefinition.library_scope_id == scenario.library_scope_id))}
+    record["scenario"] = {"id": scenario.id, "name": scenario.name, "description": scenario.description, "version": scenario.version}
+    record["mapping"] = map_record(mapping, definitions)
+    return record
+
+
+def simulation_group_record(db: Session, group: SimulationGroup):
+    simulations = list(
+        db.scalars(
+            select(SimulationDefinition)
+            .where(SimulationDefinition.simulation_group_id == group.id)
+            .order_by(SimulationDefinition.position, SimulationDefinition.created_at)
+        )
+    )
+    items = []
+    for simulation in simulations:
+        dataset = db.get(HistoricalDataset, simulation.historical_dataset_id)
+        items.append({
+            "id": simulation.id,
+            "name": simulation.name,
+            "description": simulation.description,
+            "position": simulation.position,
+            "configuration": simulation.configuration or {},
+            "dataset": simulation_dataset_record(db, dataset),
+            "created_at": simulation.created_at,
+            "edited_at": simulation.edited_at,
+        })
+    return {
+        "id": group.id,
+        "name": group.name,
+        "description": group.description,
+        "created_by": group.created_by,
+        "created_at": group.created_at,
+        "edited_at": group.edited_at,
+        "simulations": items,
+    }
+
+
+@router.get("/simulations")
+def list_simulations(db: Session = Depends(get_db), who: Principal = Depends(principal)):
+    items = []
+    for group in db.scalars(select(SimulationGroup).order_by(SimulationGroup.name)):
+        scope = db.get(KPILibraryScope, group.library_scope_id)
+        if scope.unit_id not in who.units:
+            continue
+        for simulation in simulation_group_record(db, group)["simulations"]:
+            items.append({**simulation, "group_name": group.name, "group_description": group.description,
+                          "site": scope.site, "process": scope.process, "plant": scope.plant,
+                          "input_runs": [simulation_input_run_record(run) for run in db.scalars(select(SimulationInputRun).where(SimulationInputRun.simulation_id == simulation["id"]).order_by(SimulationInputRun.created_at.desc()))]})
+    return {"items": items}
+
+
+@router.get("/simulation-groups")
+def list_simulation_groups(site: str, process: str, plant: str, unit_id: str = "HSM-2", db: Session = Depends(get_db), who: Principal = Depends(principal)):
+    assert_unit(who.units, unit_id)
+    scope = find_library_scope(db, unit_id, site, process, plant)
+    if not scope:
+        return {"groups": [], "datasets": []}
+    groups = list(db.scalars(select(SimulationGroup).where(SimulationGroup.library_scope_id == scope.id).order_by(SimulationGroup.created_at.desc())))
+    scenario_ids = list(db.scalars(select(ScenarioDefinition.id).where(ScenarioDefinition.library_scope_id == scope.id)))
+    datasets = list(db.scalars(select(HistoricalDataset).where(HistoricalDataset.scenario_definition_id.in_(scenario_ids)).order_by(HistoricalDataset.created_at.desc()))) if scenario_ids else []
+    return {"groups": [simulation_group_record(db, item) for item in groups], "datasets": [simulation_dataset_record(db, item) for item in datasets]}
+
+
+@router.post("/simulation-groups", status_code=201)
+def create_simulation_group(body: SimulationGroupCreate, unit_id: str = "HSM-2", db: Session = Depends(get_db), who: Principal = Depends(principal)):
+    who.require("planner", "admin")
+    assert_unit(who.units, unit_id)
+    scope = find_library_scope(db, unit_id, body.site, body.process, body.plant)
+    if not scope:
+        raise HTTPException(422, detail={"code": "unknown_library_context"})
+    duplicate = db.scalar(select(SimulationGroup.id).where(SimulationGroup.library_scope_id == scope.id, func.lower(SimulationGroup.name) == body.name.strip().lower()))
+    if duplicate:
+        raise HTTPException(409, detail={"code": "duplicate_simulation_group"})
+    group = SimulationGroup(library_scope_id=scope.id, name=body.name.strip(), description=body.description.strip(), created_by=who.user_id)
+    db.add(group)
+    db.commit()
+    return simulation_group_record(db, group)
+
+
+def simulation_input_context(db: Session, simulation_id: str, who: Principal):
+    simulation = db.get(SimulationDefinition, simulation_id)
+    if not simulation:
+        raise HTTPException(404, "Simulation not found")
+    group = db.get(SimulationGroup, simulation.simulation_group_id)
+    scope = db.get(KPILibraryScope, group.library_scope_id)
+    assert_unit(who.units, scope.unit_id)
+    dataset = db.get(HistoricalDataset, simulation.historical_dataset_id)
+    scenario = db.get(ScenarioDefinition, dataset.scenario_definition_id)
+    mapping = db.get(KPIMap, scenario.kpi_map_version_id)
+    periods = (simulation.configuration or {}).get("number_of_periods")
+    if not isinstance(periods, int) or periods < 1:
+        raise HTTPException(422, detail={"code": "configure_periods_first"})
+    last = max(date.fromisoformat(str(row["date"])) for row in dataset.values)
+    dates = []
+    for index in range(1, periods + 1):
+        if dataset.interval == "day":
+            current = last + timedelta(days=index)
+        else:
+            step = {"month": 1, "quarter": 3, "year": 12}[dataset.interval]
+            month_index = last.month - 1 + step * index
+            year, month = last.year + month_index // 12, month_index % 12 + 1
+            current = date(year, month, min(last.day, monthrange(year, month)[1]))
+        dates.append(current.isoformat())
+    kpis = [kpi_record(db.get(KPIDefinition, key)) for key in mapping.x_kpi_ids]
+    for kpi in kpis:
+        historical_values = [row[kpi["id"]] for row in dataset.values
+                             if isinstance(row.get(kpi["id"]), (int, float))
+                             and not isinstance(row.get(kpi["id"]), bool)
+                             and math.isfinite(row[kpi["id"]])]
+        kpi["historical_min"] = min(historical_values) if historical_values else None
+        kpi["historical_max"] = max(historical_values) if historical_values else None
+    return simulation, dataset, dates, kpis
+
+
+def simulation_input_run_record(item: SimulationInputRun):
+    return {"id": item.id, "run_code": item.run_code, "name": item.name, "description": item.description, "simulation_id": item.simulation_id,
+            "historical_dataset_id": item.historical_dataset_id, "interval": item.interval,
+            "number_of_periods": item.number_of_periods, "values": item.values,
+            "created_at": item.created_at, "created_by": item.created_by}
+
+
+@router.get("/simulations/{simulation_id}/input-runs")
+def list_simulation_input_runs(simulation_id: str, db: Session = Depends(get_db), who: Principal = Depends(principal)):
+    simulation, dataset, dates, kpis = simulation_input_context(db, simulation_id, who)
+    rows = db.scalars(select(SimulationInputRun).where(SimulationInputRun.simulation_id == simulation.id).order_by(SimulationInputRun.created_at.desc()))
+    return {"dates": dates, "x_kpis": kpis, "interval": dataset.interval,
+            "items": [simulation_input_run_record(item) for item in rows]}
+
+
+@router.post("/simulations/{simulation_id}/input-runs", status_code=201)
+def create_simulation_input_run(simulation_id: str, body: SimulationInputRunCreate, db: Session = Depends(get_db), who: Principal = Depends(principal)):
+    who.require("planner", "admin")
+    simulation, dataset, dates, kpis = simulation_input_context(db, simulation_id, who)
+    keys = {kpi["id"] for kpi in kpis}
+    if [row.get("date") for row in body.values] != dates:
+        raise HTTPException(422, detail={"code": "run_dates_changed", "message": "Configuration changed. Reopen the run grid."})
+    for row in body.values:
+        if set(row) != keys | {"date"} or any(isinstance(row[key], bool) or not isinstance(row[key], (int, float)) or not math.isfinite(row[key]) for key in keys):
+            raise HTTPException(422, detail={"code": "invalid_predictor_values"})
+    item = SimulationInputRun(run_code=f"SIMRUN-{datetime.now(timezone.utc):%Y%m%d}-{uuid4().hex[:12].upper()}",
+                              description=body.description,
+                              name=body.name.strip(),
+                              simulation_id=simulation.id, historical_dataset_id=dataset.id,
+                              interval=dataset.interval, number_of_periods=len(dates), values=body.values, created_by=who.user_id)
+    db.add(item)
+    db.commit()
+    return simulation_input_run_record(item)
+
+
+@router.put("/simulations/{simulation_id}/configuration")
+def update_simulation_configuration(simulation_id: str, body: SimulationConfigurationUpdate, db: Session = Depends(get_db), who: Principal = Depends(principal)):
+    who.require("planner", "admin")
+    simulation = db.get(SimulationDefinition, simulation_id)
+    if not simulation:
+        raise HTTPException(404, "Simulation not found")
+    group = db.get(SimulationGroup, simulation.simulation_group_id)
+    scope = db.get(KPILibraryScope, group.library_scope_id)
+    assert_unit(who.units, scope.unit_id)
+    simulation.configuration = {**(simulation.configuration or {}), **body.model_dump()}
+    db.commit()
+    return {"configuration": simulation.configuration}
+
+
+@router.delete("/simulations/{simulation_id}", status_code=204)
+def delete_simulation(simulation_id: str, db: Session = Depends(get_db), who: Principal = Depends(principal)):
+    who.require("planner", "admin")
+    simulation = db.get(SimulationDefinition, simulation_id)
+    if not simulation:
+        raise HTTPException(404, "Simulation not found")
+    group = db.get(SimulationGroup, simulation.simulation_group_id)
+    scope = db.get(KPILibraryScope, group.library_scope_id)
+    assert_unit(who.units, scope.unit_id)
+    db.delete(simulation)
+    db.commit()
+    return Response(status_code=204)
+
+
+@router.post("/simulations", status_code=201)
+def create_simulation(body: SimulationDefinitionCreate, db: Session = Depends(get_db), who: Principal = Depends(principal)):
+    who.require("planner", "admin")
+    group = db.get(SimulationGroup, body.simulation_group_id)
+    dataset = db.get(HistoricalDataset, body.historical_dataset_id)
+    if not group or not dataset:
+        raise HTTPException(404, "Simulation group or dataset not found")
+    scenario = db.get(ScenarioDefinition, dataset.scenario_definition_id)
+    if not scenario or scenario.library_scope_id != group.library_scope_id:
+        raise HTTPException(422, detail={"code": "dataset_outside_library_context"})
+    duplicate = db.scalar(select(SimulationDefinition.id).where(SimulationDefinition.simulation_group_id == group.id, func.lower(SimulationDefinition.name) == body.name.strip().lower()))
+    if duplicate:
+        raise HTTPException(409, detail={"code": "duplicate_simulation_name"})
+    position = db.scalar(select(func.count()).select_from(SimulationDefinition).where(SimulationDefinition.simulation_group_id == group.id)) or 0
+    simulation = SimulationDefinition(simulation_group_id=group.id, historical_dataset_id=dataset.id, name=body.name.strip(), description=body.description.strip(), position=position, created_by=who.user_id)
+    db.add(simulation)
+    db.commit()
+    return simulation_group_record(db, group)
 
 
 @router.post("/scenario-definitions", status_code=201)

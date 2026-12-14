@@ -439,3 +439,61 @@ def test_historical_dataset_is_scenario_linked_and_gets_business_id():
     ).json()["items"]
     assert len(listed) == 1
     assert listed[0]["source"] == "csv"
+    assert listed[0]["description"] == ""
+
+    group = client.post("/api/v1/simulation-groups", headers=HEADERS,
+                        json={**context, "name": "Deletion test group"}).json()
+    payload = {"simulation_group_id": group["id"], "historical_dataset_id": listed[0]["id"],
+               "name": "Named simulation", "description": "Simulation description"}
+    created = client.post("/api/v1/simulations", headers=HEADERS, json=payload)
+    assert created.status_code == 201
+    simulation = created.json()["simulations"][0]
+    assert simulation["description"] == "Simulation description"
+    input_url = f"/api/v1/simulations/{simulation['id']}/input-runs"
+    assert client.get(input_url, headers=HEADERS).status_code == 422
+    assert client.put(f"/api/v1/simulations/{simulation['id']}/configuration", headers=HEADERS,
+                      json={"number_of_periods": 2}).status_code == 200
+    template = client.get(input_url, headers=HEADERS).json()
+    assert template["dates"] == ["2026-03-01", "2026-04-01"]
+    assert template["x_kpis"][0]["historical_min"] == 100
+    assert template["x_kpis"][0]["historical_max"] == 110
+    inputs = [{"date": day, ids["slab_mt"]: 120} for day in template["dates"]]
+    assert client.post(input_url, headers=HEADERS, json={"values": inputs, "description": "  "}).status_code == 422
+    saved_run = client.post(input_url, headers=HEADERS, json={"values": inputs, "description": "Production outlook input assumptions"})
+    assert saved_run.status_code == 201
+    assert saved_run.json()["run_code"].startswith("SIMRUN-")
+    assert saved_run.json()["description"] == "Production outlook input assumptions"
+    assert client.get(input_url, headers=HEADERS).json()["items"][0]["values"] == inputs
+    assert client.post(input_url, headers=HEADERS, json={"values": []}).status_code == 422
+    assert client.post(input_url, headers=HEADERS, json={"values": [{"date": day} for day in template["dates"]]}).status_code == 422
+    assert client.post("/api/v1/simulations", headers=HEADERS,
+                       json={**payload, "name": "NAMED SIMULATION"}).status_code == 409
+    deleted = client.delete(f"/api/v1/simulations/{simulation['id']}", headers=HEADERS)
+    assert deleted.status_code == 204
+    assert client.get(f"/api/v1/historical-datasets?scenario_definition_id={scenario_version_id}",
+                      headers=HEADERS).json()["items"][0]["id"] == listed[0]["id"]
+    workspace = client.get("/api/v1/simulation-groups", headers=HEADERS, params=context).json()
+    assert next(item for item in workspace["groups"] if item["id"] == group["id"])["simulations"] == []
+
+    mismatch = client.post(
+        "/api/v1/historical-datasets",
+        headers=HEADERS,
+        json={
+            "scenario_definition_id": scenario_version_id,
+            "description": "Invalid daily dataset used to verify interval validation.",
+            "start_date": "2026-01-01",
+            "end_date": "2026-02-01",
+            "interval": "day",
+            "source": "csv",
+            "values": [
+                {"date": "2026-01-01", ids["slab_mt"]: 100, ids["production_mt"]: 90},
+                {"date": "2026-02-01", ids["slab_mt"]: 110, ids["production_mt"]: 99},
+            ],
+        },
+    )
+    assert mismatch.status_code == 422
+    assert mismatch.json()["detail"] == {
+        "code": "interval_date_mismatch",
+        "expected_rows": 32,
+        "actual_rows": 2,
+    }

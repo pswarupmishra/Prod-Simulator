@@ -1,0 +1,26 @@
+name: Docker smoke test
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start the application
+        run: docker compose up --build -d --wait --wait-timeout 240
+      - name: Verify UI and both database modes
+        run: |
+          curl --fail http://localhost:8080/
+          curl --fail http://localhost:8080/api/v1/health
+          for mode in primary demo; do
+            curl --fail -H 'X-User-Id: smoke-test' -H 'X-Role: planner' -H 'X-Units: HSM-2' -H "X-Data-Mode: $mode" http://localhost:8080/api/v1/kpi-config
+          done
+      - name: Container logs
+        if: always()
+        run: docker compose logs --no-color
+      - name: Stop containers
+        if: always()
+        run: docker compose down

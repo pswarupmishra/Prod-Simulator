@@ -191,11 +191,64 @@ class HistoricalDataset(Base):
     start_date: Mapped[date] = mapped_column(Date)
     end_date: Mapped[date] = mapped_column(Date)
     interval: Mapped[str] = mapped_column(String(20))
+    description: Mapped[str] = mapped_column(String(1000))
     values: Mapped[list] = mapped_column(JSON)
     source: Mapped[str] = mapped_column(String(20), default="grid")
     created_by: Mapped[str] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     edited_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class SimulationGroup(Base):
+    __tablename__ = "simulation_groups"
+    __table_args__ = (
+        UniqueConstraint("library_scope_id", "name", name="uq_simulation_group_scope_name"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid4)
+    library_scope_id: Mapped[str] = mapped_column(
+        ForeignKey("kpi_library_scopes.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(String(1000), default="")
+    created_by: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    edited_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class SimulationDefinition(Base):
+    __tablename__ = "simulation_definitions"
+    __table_args__ = (
+        UniqueConstraint("simulation_group_id", "name", name="uq_simulation_group_name"),
+    )
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid4)
+    simulation_group_id: Mapped[str] = mapped_column(
+        ForeignKey("simulation_groups.id", ondelete="CASCADE"), index=True
+    )
+    historical_dataset_id: Mapped[str] = mapped_column(
+        ForeignKey("historical_datasets.id", ondelete="RESTRICT"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(200))
+    description: Mapped[str] = mapped_column(String(1000), default="")
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    configuration: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_by: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    edited_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class SimulationInputRun(Base):
+    __tablename__ = "simulation_input_runs"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid4)
+    run_code: Mapped[str] = mapped_column(String(60), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(200), default="")
+    description: Mapped[str] = mapped_column(String(1000), default="")
+    simulation_id: Mapped[str] = mapped_column(ForeignKey("simulation_definitions.id", ondelete="CASCADE"), index=True)
+    historical_dataset_id: Mapped[str] = mapped_column(ForeignKey("historical_datasets.id"))
+    interval: Mapped[str] = mapped_column(String(20))
+    number_of_periods: Mapped[int] = mapped_column(Integer)
+    values: Mapped[list] = mapped_column(JSON)
+    created_by: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class PlanCell(Base):
