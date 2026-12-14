@@ -32,6 +32,16 @@ npm run dev
 
 Open http://localhost:5173. Demo requests use headers `X-User-Id: demo-planner`, `X-Role: planner`, and `X-Units: HSM-2`.
 
+## Docker
+
+Start the API, background worker, and web UI with:
+
+```bash
+docker compose up --build
+```
+
+Open http://localhost:8080. The primary and demo SQLite databases are persisted in the `vizflow-data` volume. The demo database remains separate from the primary database, including after a future primary-database migration to PostgreSQL.
+
 ## Configuration
 
 Copy `.env.example` to `.env`. The default database is `./data/vizflow.db`; both API and worker resolve it from the repository root. Run `alembic upgrade head` before either process.

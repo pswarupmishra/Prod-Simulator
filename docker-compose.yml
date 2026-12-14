@@ -2,14 +2,11 @@ services:
   api:
     build:
       context: .
-      dockerfile: backend/Dockerfile
+      dockerfile: Dockerfile
     environment:
-      PROD_SIM_DATABASE_URL: sqlite:////data/prod_simulator.db
-      PROD_SIM_CORS_ORIGINS: http://localhost:8080
-      PROD_SIM_DEMO_MODE: "true"
+      DATABASE_URL: sqlite:////app/data/vizflow.db
     volumes:
-      - simulator-data:/data
-      - timesfm-cache:/root/.cache/huggingface
+      - vizflow-data:/app/data
     ports:
       - "8000:8000"
     healthcheck:
@@ -22,6 +19,20 @@ services:
       timeout: 5s
       retries: 30
       start_period: 30s
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["sh", "-c", "alembic upgrade head && python -m vizflow.worker"]
+    environment:
+      DATABASE_URL: sqlite:////app/data/vizflow.db
+    volumes:
+      - vizflow-data:/app/data
+    depends_on:
+      api:
+        condition: service_healthy
     restart: unless-stopped
 
   web:
@@ -37,5 +48,4 @@ services:
     restart: unless-stopped
 
 volumes:
-  simulator-data:
-  timesfm-cache:
+  vizflow-data:
