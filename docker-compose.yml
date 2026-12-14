@@ -1,0 +1,20 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      PROD_SIM_DATABASE_URL: sqlite:////data/prod_simulator.db
+      PROD_SIM_CORS_ORIGINS: http://localhost:8080
+      PROD_SIM_DEMO_MODE: "true"
+    volumes:
+      - simulator-data:/data
+    ports:
+      - "8000:8000"
+  web:
+    build: ./frontend
+    depends_on: [api]
+    ports:
+      - "8080:80"
+volumes:
+  simulator-data:

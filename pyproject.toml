@@ -1,0 +1,35 @@
+[project]
+name = "prod-simulator"
+version = "0.1.0"
+description = "Multi-tenant production planning simulator using FastAPI and TimesFM 3.0"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+  "alembic>=1.14,<2",
+  "fastapi>=0.115,<1",
+  "httpx>=0.28,<1",
+  "numpy>=1.26,<3",
+  "pandas>=2.2,<3",
+  "pydantic-settings>=2.7,<3",
+  "python-multipart>=0.0.20,<1",
+  "sqlalchemy>=2.0,<3",
+  "uvicorn[standard]>=0.34,<1",
+]
+
+[project.optional-dependencies]
+timesfm = ["timesfm[torch]>=3.0.2,<4"]
+mlx = ["timesfm[mlx]>=3.0.2,<4"]
+dev = [
+  "pytest>=8.3,<9",
+  "ruff>=0.8,<1",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["backend", "src"]
+testpaths = ["tests", "backend/tests"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
