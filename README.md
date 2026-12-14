@@ -2,6 +2,18 @@
 
 An academic, non-commercial production planning SaaS prototype using FastAPI, React, SQLite and Google TimesFM 3.0. Its industrial visual system is inspired by JSW Steel's navy, white and orange language without copying JSW assets or implying affiliation.
 
+## One-command start
+
+Install [Docker Desktop](https://www.docker.com/products/docker-desktop/), clone this repository, and run:
+
+```bash
+docker compose up --build
+```
+
+Then open [http://localhost:8080](http://localhost:8080). The API documentation is available at [http://localhost:8000/docs](http://localhost:8000/docs).
+
+The first start downloads the TimesFM model and can take several minutes. SQLite data and the downloaded model are retained in Docker volumes, so later starts are faster. Stop the app with `Ctrl+C`; start it again with `docker compose up`. To stop containers running in the background, use `docker compose down`.
+
 ## What it supports
 
 - Workspace-scoped KPI catalogue with names, codes, units and frequencies
@@ -79,12 +91,6 @@ pytest
 cd frontend
 npm run format:check
 npm run build
-```
-
-Or run the stack at [http://localhost:8080](http://localhost:8080):
-
-```bash
-docker compose up --build
 ```
 
 ## CSV contract
