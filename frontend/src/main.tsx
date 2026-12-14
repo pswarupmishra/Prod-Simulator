@@ -5,6 +5,7 @@ import './config.css'
 import './scope.css'
 import './mapping.css'
 import './scenario.css'
+import { DatasetEda, type DatasetRow } from './DatasetEda'
 
 type KPI = {id:string;code:string;name:string;category:string;data_type:string;unit:string;min_value:number|null;max_value:number|null;average_value:number|null;aggregation:string}
 type LibraryResponse = {items:KPI[];total:number;filters:{categories:string[];data_types:string[]}}
@@ -15,7 +16,7 @@ type ConfigKind = 'category'|'data_type'|'unit'|'site'|'process'|'plant'
 type SavedMap = {id:string;map_id:string;version:number;name:string;description:string;x_kpis:KPI[];y_kpis:KPI[];created_by:string;created_at:string;edited_at:string}
 type Scenario = {id:string;name:string;site:string;process:string;plant:string;horizon_days:number;targets:string[];created_at:string}
 type ScenarioDefinition = {id:string;scenario_id:string;name:string;description:string;version:number;created_by:string;created_at:string;edited_at:string;mapping:SavedMap;latest_mapping_version:number|null;inconsistent:boolean}
-type HistoricalDataset = {id:string;dataset_code:string;scenario_definition_id:string;start_date:string;end_date:string;interval:string;row_count:number;source:string;created_at:string;edited_at:string}
+type HistoricalDataset = {values:DatasetRow[];id:string;dataset_code:string;scenario_definition_id:string;start_date:string;end_date:string;interval:string;row_count:number;source:string;created_at:string;edited_at:string}
 type Draft = {name:string;code:string;category:string;data_type:string;unit:string;min_value:string;max_value:string;average_value:string}
 type DataMode = 'primary'|'demo'
 type DemoStatus = {database:string;path:string;kpis:number;mappings:number;scenarios:number;observations:number}
@@ -668,12 +669,13 @@ function MappingPage({config,site,process,plant,setSite,setProcess,setPlant}:{co
 }
 
 function DataCreationPage({config,site,process,plant,setSite,setProcess,setPlant}:{config:Config;site:string;process:string;plant:string;setSite:(value:string)=>void;setProcess:(value:string)=>void;setPlant:(value:string)=>void}){
+  const [edaDataset, setEdaDataset] = React.useState<HistoricalDataset | null>(null)
   const today=new Date(),yearAgo=new Date();yearAgo.setFullYear(today.getFullYear()-1)
   const [scenarios,setScenarios]=React.useState<ScenarioDefinition[]>([]),[selected,setSelected]=React.useState<ScenarioDefinition|null>(null),[mappingPreview,setMappingPreview]=React.useState<ScenarioDefinition|null>(null),[loading,setLoading]=React.useState(false),[error,setError]=React.useState('')
   const [startDate,setStartDate]=React.useState(isoDate(yearAgo)),[endDate,setEndDate]=React.useState(isoDate(today)),[interval,setInterval]=React.useState('month'),[dates,setDates]=React.useState<string[]>([]),[grid,setGrid]=React.useState<Record<string,Record<string,string>>>({})
   const [datasets,setDatasets]=React.useState<HistoricalDataset[]>([]),[showBuilder,setShowBuilder]=React.useState(false),[dataError,setDataError]=React.useState(''),[saved,setSaved]=React.useState(''),[saving,setSaving]=React.useState(false),[dataSource,setDataSource]=React.useState<'grid'|'csv'>('grid'),fileRef=React.useRef<HTMLInputElement>(null)
-  React.useEffect(()=>{if(!site||!process||!plant)return;setSelected(null);setShowBuilder(false);setDates([]);setDatasets([]);setLoading(true);setError('');const params=new URLSearchParams({site,process,plant});fetch(`/api/v1/scenario-definitions?${params}`,{headers}).then(async response=>{const body=await response.json();if(!response.ok)throw new Error('request failed');setScenarios(body.items)}).catch(()=>setError('Unable to load scenarios for this library context.')).finally(()=>setLoading(false))},[site,process,plant])
-  React.useEffect(()=>{if(!selected)return;fetch(`/api/v1/historical-datasets?scenario_definition_id=${selected.id}`,{headers}).then(response=>response.ok?response.json():{items:[]}).then(body=>setDatasets(body.items));setShowBuilder(false);setDates([]);setGrid({});setSaved('');setDataError('')},[selected])
+  React.useEffect(()=>{if(!site||!process||!plant)return;setEdaDataset(null);setSelected(null);setShowBuilder(false);setDates([]);setDatasets([]);setLoading(true);setError('');const params=new URLSearchParams({site,process,plant});fetch(`/api/v1/scenario-definitions?${params}`,{headers}).then(async response=>{const body=await response.json();if(!response.ok)throw new Error('request failed');setScenarios(body.items)}).catch(()=>setError('Unable to load scenarios for this library context.')).finally(()=>setLoading(false))},[site,process,plant])
+  React.useEffect(()=>{setEdaDataset(null);if(!selected)return;setDatasets([]);const request=new AbortController();fetch(`/api/v1/historical-datasets?scenario_definition_id=${selected.id}`,{headers,signal:request.signal}).then(response=>response.ok?response.json():{items:[]}).then(body=>{if(!request.signal.aborted)setDatasets(body.items)}).catch(()=>{if(!request.signal.aborted)setError('Unable to load historical datasets.')});setShowBuilder(false);setDates([]);setGrid({});setSaved('');setDataError('');return()=>request.abort()},[selected])
   const kpis=selected?[...selected.mapping.x_kpis,...selected.mapping.y_kpis]:[]
   function generateGrid(){const next=periodDates(startDate,endDate,interval);if(!next.length){setDataError('Choose a valid start date and end date.');return}setDates(next);setGrid(Object.fromEntries(next.map(date=>[date,Object.fromEntries(kpis.map(kpi=>[kpi.id,'']))])));setDataSource('grid');setDataError('');setSaved('')}
   function loadRandomData(){
@@ -712,7 +714,7 @@ function DataCreationPage({config,site,process,plant,setSite,setProcess,setPlant
 <time>Edited {new Date(item.edited_at).toLocaleString()}</time>
 </article>):<p className="data-empty">No scenarios are available for this library context.</p>}
 </section>
-{selected&&<section className="saved-datasets"><div className="data-scenarios-head"><div><h2>Available datasets</h2><p>Historical datasets mapped to this scenario version.</p></div><div className="dataset-head-actions"><span>{datasets.length}</span>{!showBuilder&&<button className="primary" onClick={()=>setShowBuilder(true)}>Build scenario dataset</button>}</div></div>{datasets.length?<div className="dataset-table-wrap"><table className="dataset-table"><thead><tr><th>Dataset ID</th><th>Date range</th><th>Interval</th><th>Rows</th><th>Source</th><th>Created</th></tr></thead><tbody>{datasets.map(dataset=><tr key={dataset.id}><td><strong>{dataset.dataset_code}</strong></td><td>{dataset.start_date} – {dataset.end_date}</td><td>{dataset.interval}</td><td>{dataset.row_count}</td><td><span className="source-badge">{dataset.source.toUpperCase()}</span></td><td>{new Date(dataset.created_at).toLocaleString()}</td></tr>)}</tbody></table></div>:<p className="dataset-empty">No historical datasets are available for this scenario.</p>}</section>}
+{selected&&<section className="saved-datasets"><div className="data-scenarios-head"><div><h2>Available datasets</h2><p>Historical datasets mapped to this scenario version.</p></div><div className="dataset-head-actions"><span>{datasets.length}</span>{!showBuilder&&<button className="primary" onClick={()=>setShowBuilder(true)}>Build scenario dataset</button>}</div></div>{datasets.length?<div className="dataset-table-wrap"><table className="dataset-table"><thead><tr><th>Dataset ID</th><th>Date range</th><th>Interval</th><th>Rows</th><th>Source</th><th>Created</th></tr></thead><tbody>{datasets.map(dataset=><tr key={dataset.id}><td><button type="button" className="dataset-eda-link" aria-haspopup="dialog" onClick={()=>setEdaDataset(dataset)}>{dataset.dataset_code}</button></td><td>{dataset.start_date} – {dataset.end_date}</td><td>{dataset.interval}</td><td>{dataset.row_count}</td><td><span className="source-badge">{dataset.source.toUpperCase()}</span></td><td>{new Date(dataset.created_at).toLocaleString()}</td></tr>)}</tbody></table></div>:<p className="dataset-empty">No historical datasets are available for this scenario.</p>}</section>}
 {selected&&showBuilder&&<section className="historical-entry">
 <div className="historical-title"><div><span>HISTORICAL DATA ENTRY</span><h2>Build a scenario dataset</h2><p>Set the date range, then enter values directly or populate the grid from CSV.</p></div><div className="historical-title-actions"><span className="scenario-tag">{selected.name}</span><button aria-label="Close dataset builder" onClick={()=>setShowBuilder(false)}>×</button></div></div>
 <div className="historical-controls"><label>Start date<input type="date" value={startDate} onChange={event=>setStartDate(event.target.value)}/></label><label>End date<input type="date" value={endDate} onChange={event=>setEndDate(event.target.value)}/></label><label>Interval<select value={interval} onChange={event=>setInterval(event.target.value)}><option value="day">Days</option><option value="month">Months</option><option value="quarter">Quarters</option><option value="year">Years</option></select></label><button className="primary" onClick={generateGrid}>Generate grid</button></div>
@@ -727,6 +729,7 @@ function DataCreationPage({config,site,process,plant,setSite,setProcess,setPlant
 <div className="data-variable-list">{kpis.length?kpis.map(kpi=><article className="data-variable-item" key={kpi.id}><span>{kpi.name.split(' ').map(word=>word[0]).join('').slice(0,2).toUpperCase()}</span><div><strong>{kpi.name}</strong><small>{kpi.code} · {kpi.unit||kpi.data_type}</small></div></article>):<p>No {letter} variables in this mapping.</p>}</div>
 </section>)}</div>
 </section></div>}
+{edaDataset && selected?.id === edaDataset.scenario_definition_id && <DatasetEda key={edaDataset.id} dataset={edaDataset} kpis={kpis} onClose={()=>setEdaDataset(null)}/>}
 </main>
 }
 
