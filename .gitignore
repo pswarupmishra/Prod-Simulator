@@ -13,3 +13,5 @@ frontend/*.tsbuildinfo
 playwright-report/
 test-results/
 .DS_Store
+tmp/pdfs/
+output/pdf/

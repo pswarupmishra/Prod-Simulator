@@ -1,1 +1,18 @@
 .run-data-button{margin-top:8px;padding:6px 12px;border:1px solid #b3d4ff;border-radius:3px;background:#edf6fc;color:#213a8f;cursor:pointer;font-size:12px}.run-combined-data>p{font-size:13px;color:#64717d;white-space:normal}.run-data-summary{display:flex;gap:18px;flex-wrap:wrap;padding:12px 14px;background:#f9f9f9;border:1px solid #dfe3e6;border-radius:3px;font-size:13px}.run-data-filters{display:flex;gap:8px;margin-top:14px}.run-data-filters button{padding:7px 12px;border:1px solid #dfe3e6;border-radius:3px;background:white;cursor:pointer;color:#404040}.run-data-filters button[aria-pressed=true]{border-color:#213a8f;background:#edf6fc;color:#213a8f}.run-source-badge{display:inline-block!important;font-size:11px!important;font-weight:600;padding:4px 7px;border-radius:3px;background:#eef1f4;color:#404040!important}.run-source-badge.simulation{background:#edf6fc;color:#213a8f!important}.run-prediction-pending{font-size:12px;color:#768089;font-style:italic}.run-combined-data .simulation-data-row{background:#f0f6ff!important}.run-combined-data table{min-width:600px}.run-combined-data table td,.run-combined-data table th{max-width:none;min-width:100px}
+.run-data-toolbar {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:10px 0}
+.run-data-toolbar .run-data-filters {margin:0}
+.run-data-toolbar .run-predict-button {padding:9px 16px;background:#213a8f;color:white;border:0;border-radius:6px;font:inherit;cursor:pointer}
+.run-data-toolbar .run-predict-button:disabled {opacity:.55;cursor:default}
+.run-prediction-note {color:#52637d;font-size:12px;line-height:1.5}
+.run-combined-data .run-prediction-table th,.run-combined-data .run-prediction-table td {padding:8px;min-width:90px}
+.run-prediction-table thead tr:first-child th {height:80px;box-sizing:border-box;top:0}
+.run-combined-data .run-prediction-table .prediction-subheader {font-size:11px;text-align:right;min-width:90px;background:#e9f0fd;top:80px}
+.run-prediction-table .historical-actual {text-align:center;background:#f8fafc}
+.run-prediction-table .historical-actual span {font-size:10px;color:#6e7b90;margin-right:6px}
+.run-prediction-table .prediction-value {text-align:right;font-variant-numeric:tabular-nums}
+.run-prediction-table .prediction-value.median {background:#e5efff;color:#17367f;font-weight:600}
+.run-prediction-tabs {display:flex;gap:6px;border-bottom:1px solid #d8e2f3;margin-top:12px}
+.run-prediction-tabs button {font:inherit;font-size:13px;padding:9px 16px;border:0;border-bottom:3px solid transparent;background:transparent;color:#60708a;cursor:pointer}
+.run-prediction-tabs button[aria-selected=true] {color:#213a8f;border-bottom-color:#213a8f;background:#edf3ff;font-weight:600}
+.saved-prediction-picker {display:flex;align-items:center;gap:14px;font-size:13px;font-weight:600;padding:10px 12px;background:#edf3ff;border:1px solid #d6e2f5;border-radius:6px}
+.saved-prediction-picker select {flex:1;min-width:0;padding:8px;background:white;border:1px solid #c4d2e8;border-radius:4px;font:inherit;font-weight:400;color:#213a8f}

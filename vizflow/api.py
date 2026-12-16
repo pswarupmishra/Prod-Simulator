@@ -29,6 +29,7 @@ from .models import (
     SimulationDefinition,
     SimulationGroup,
     SimulationInputRun,
+    SimulationRunPrediction,
     SimulationVariableConfig,
     Snapshot,
 )
@@ -809,6 +810,33 @@ def list_historical_datasets(
     return {"items": [historical_dataset_record(item) for item in rows]}
 
 
+@router.get("/historical-datasets/{dataset_id}/eda/prophet")
+def historical_prophet_eda(
+    dataset_id: str,
+    kpi_id: str,
+    db: Session = Depends(get_db),
+    who: Principal = Depends(principal),
+):
+    import json
+    from .prophet_eda import analyze
+
+    dataset = db.get(HistoricalDataset, dataset_id)
+    if not dataset:
+        raise HTTPException(404, "Dataset not found")
+    scenario = db.get(ScenarioDefinition, dataset.scenario_definition_id)
+    scope = db.get(KPILibraryScope, scenario.library_scope_id)
+    assert_unit(who.units, scope.unit_id)
+    mapping = db.get(KPIMap, scenario.kpi_map_version_id)
+    if kpi_id not in mapping.x_kpi_ids + mapping.y_kpi_ids:
+        raise HTTPException(422, "KPI is not mapped to this dataset")
+    try:
+        return analyze(json.dumps([[row.get('date'), row.get(kpi_id)] for row in dataset.values]))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(503, "Prophet analysis could not complete. Check the data and try again.") from exc
+
+
 @router.post("/historical-datasets", status_code=201)
 def create_historical_dataset(
     body: HistoricalDatasetCreate,
@@ -920,7 +948,7 @@ def list_simulations(db: Session = Depends(get_db), who: Principal = Depends(pri
     items = []
     for group in db.scalars(select(SimulationGroup).order_by(SimulationGroup.name)):
         scope = db.get(KPILibraryScope, group.library_scope_id)
-        if scope.unit_id not in who.units:
+        if "*" not in who.units and scope.unit_id not in who.units:
             continue
         for simulation in simulation_group_record(db, group)["simulations"]:
             items.append({**simulation, "group_name": group.name, "group_description": group.description,
@@ -1027,6 +1055,128 @@ def create_simulation_input_run(simulation_id: str, body: SimulationInputRunCrea
     db.add(item)
     db.commit()
     return simulation_input_run_record(item)
+
+
+def prediction_context(db, simulation_id, run_id, who):
+    simulation = db.get(SimulationDefinition, simulation_id)
+    run = db.get(SimulationInputRun, run_id)
+    if not simulation or not run or run.simulation_id != simulation_id:
+        raise HTTPException(404, "Simulation run not found")
+    group = db.get(SimulationGroup, simulation.simulation_group_id)
+    scope = db.get(KPILibraryScope, group.library_scope_id)
+    assert_unit(who.units, scope.unit_id)
+    dataset = db.get(HistoricalDataset, run.historical_dataset_id)
+    scenario = db.get(ScenarioDefinition, dataset.scenario_definition_id)
+    if scenario.library_scope_id != group.library_scope_id:
+        raise HTTPException(422, "Dataset library context does not match the simulation")
+    mapping = db.get(KPIMap, scenario.kpi_map_version_id)
+    return simulation, run, dataset, mapping
+
+
+def prediction_record(item):
+    if not item:
+        return {"status": "pending", "values": []}
+    return {"id": item.id, "prediction_code": item.prediction_code, "status": "complete", "input_run_id": item.input_run_id,
+            "values": item.values, "manifest": item.manifest,
+            "created_at": item.created_at.replace(tzinfo=timezone.utc) if item.created_at.tzinfo is None else item.created_at,
+            "created_by": item.created_by}
+
+
+@router.get("/simulations/{simulation_id}/input-runs/{run_id}/prediction")
+def get_input_prediction(simulation_id: str, run_id: str, db: Session = Depends(get_db), who: Principal = Depends(principal)):
+    prediction_context(db, simulation_id, run_id, who)
+    return prediction_record(db.scalar(select(SimulationRunPrediction).where(SimulationRunPrediction.input_run_id == run_id).order_by(SimulationRunPrediction.created_at.desc(), SimulationRunPrediction.id.desc())))
+
+
+@router.get("/simulations/{simulation_id}/input-runs/{run_id}/predictions")
+def list_input_predictions(simulation_id: str, run_id: str, db: Session = Depends(get_db), who: Principal = Depends(principal)):
+    prediction_context(db, simulation_id, run_id, who)
+    items = db.scalars(select(SimulationRunPrediction).where(SimulationRunPrediction.input_run_id == run_id).order_by(SimulationRunPrediction.created_at.desc(), SimulationRunPrediction.id.desc()))
+    return {"items": [{key: value for key, value in prediction_record(item).items() if key != 'values'} for item in items]}
+
+
+@router.get("/simulations/{simulation_id}/input-runs/{run_id}/predictions/{prediction_id}")
+def get_saved_input_prediction(simulation_id: str, run_id: str, prediction_id: str, db: Session = Depends(get_db), who: Principal = Depends(principal)):
+    prediction_context(db, simulation_id, run_id, who)
+    item = db.get(SimulationRunPrediction, prediction_id)
+    if not item or item.input_run_id != run_id:
+        raise HTTPException(404, 'Prediction run not found')
+    return prediction_record(item)
+
+
+@router.get("/simulations/{simulation_id}/input-runs/{run_id}/predictions/{prediction_id}/report")
+def download_prediction_report(simulation_id: str, run_id: str, prediction_id: str, db: Session = Depends(get_db), who: Principal = Depends(principal)):
+    from .management_report import build_management_report
+
+    simulation, run, dataset, mapping = prediction_context(db, simulation_id, run_id, who)
+    prediction = db.get(SimulationRunPrediction, prediction_id)
+    if not prediction or prediction.input_run_id != run_id:
+        raise HTTPException(404, 'Prediction run not found')
+    scenario = db.get(ScenarioDefinition, dataset.scenario_definition_id)
+    group = db.get(SimulationGroup, simulation.simulation_group_id)
+    scope = db.get(KPILibraryScope, group.library_scope_id)
+    def record(item, keys):
+        return {key: getattr(item, key) for key in keys.split()}
+    def kpi(key):
+        item = db.get(KPIDefinition, key)
+        return {'id': item.id, 'name': item.name, 'unit': item.engineering_unit,
+                'min': item.lower_bound, 'max': item.upper_bound}
+    context = {
+        'simulation': record(simulation, 'id name description created_by created_at'),
+        'run': record(run, 'run_code name description values interval created_by created_at'),
+        'dataset': record(dataset, 'dataset_code description values'),
+        'scenario': record(scenario, 'name description version'),
+        'mapping': record(mapping, 'id name description version'),
+        'group': record(group, 'name description'),
+        'prediction': record(prediction, 'id prediction_code values manifest created_by created_at'),
+        'scope': f'{scope.site} / {scope.process} / {scope.plant}',
+        'x': [kpi(key) for key in mapping.x_kpi_ids], 'y': [kpi(key) for key in mapping.y_kpi_ids],
+    }
+    pdf = build_management_report(context)
+    return Response(pdf, media_type='application/pdf', headers={
+        'Content-Disposition': f'attachment; filename="{prediction.prediction_code}-management-report.pdf"',
+        'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff',
+    })
+
+
+@router.post("/simulations/{simulation_id}/input-runs/{run_id}/prediction")
+@router.post("/simulations/{simulation_id}/input-runs/{run_id}/predictions")
+def predict_input_run(simulation_id: str, run_id: str, request_key: str | None = Header(default=None, alias="Idempotency-Key", min_length=1, max_length=100), db: Session = Depends(get_db), who: Principal = Depends(principal)):
+    from .forecasting.base import ProviderError
+    from .forecasting.simulation_prediction import inference_lock, predict_saved_run
+    from .forecasting.timesfm3_mlx import simulation_timesfm_provider
+    from sqlalchemy.exc import IntegrityError
+
+    simulation, run, dataset, mapping = prediction_context(db, simulation_id, run_id, who)
+    existing = db.scalar(select(SimulationRunPrediction).where(SimulationRunPrediction.input_run_id == run_id, SimulationRunPrediction.request_key == request_key)) if request_key else None
+    if existing:
+        return prediction_record(existing)
+    if simulation.is_archived:
+        raise HTTPException(409, "Archived simulations cannot run new predictions")
+    if not inference_lock.acquire(blocking=False):
+        raise HTTPException(409, "TimesFM is processing another prediction. Please try again shortly.")
+    try:
+        try:
+            values, manifest = predict_saved_run(simulation_timesfm_provider(), dataset, run, mapping)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except ProviderError as exc:
+            raise HTTPException(503, str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(503, "TimesFM prediction failed. Check model setup and try again. No predicted values were saved.") from exc
+        item = SimulationRunPrediction(input_run_id=run.id, prediction_code=f"PRED-{datetime.now(timezone.utc):%Y%m%d}-{uuid4().hex[:12].upper()}", request_key=request_key, values=values, manifest=manifest, created_by=who.user_id)
+        db.add(item)
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            item = db.scalar(select(SimulationRunPrediction).where(SimulationRunPrediction.input_run_id == run_id, SimulationRunPrediction.request_key == request_key)) if request_key else None
+            if not item:
+                raise HTTPException(409, "The run changed during prediction. Please reload.") from None
+        return prediction_record(item)
+    finally:
+        inference_lock.release()
 
 
 @router.put("/simulations/{simulation_id}/configuration")

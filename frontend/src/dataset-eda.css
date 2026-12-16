@@ -69,3 +69,10 @@
   .eda-section-heading { display: block; }
   .eda-section-heading label { margin-top: 10px; }
 }
+.prophet-eda { padding: 16px; border: 1px solid #cbd9ee; border-radius: 10px; background: #f5f8ff; }
+.prophet-eda p { line-height: 1.5; }
+.prophet-table { overflow-x: auto; }
+.prophet-table table { width: 100%; border-collapse: collapse; }
+.prophet-table th, .prophet-table td { text-align: left; padding: 10px; border-bottom: 1px solid #dce4f1; }
+.prophet-table small { display: block; max-width: 360px; color: #586780; font-weight: 400; margin-top: 4px; }
+.prophet-profiles { display: grid; grid-template-columns: repeat(auto-fit,minmax(280px,1fr)); gap: 16px; }

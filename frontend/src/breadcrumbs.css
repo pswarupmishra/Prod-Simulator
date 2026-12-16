@@ -1,0 +1,13 @@
+main>.breadcrumbs{display:flex;justify-content:flex-end;align-items:center;min-height:26px;margin:0 0 10px;padding:0;background:none;border:0;font-size:12px;line-height:1.4}
+.breadcrumbs ol{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:0}
+.breadcrumbs li{display:flex;align-items:center;gap:8px;padding:0;margin:0;color:#61738c}
+.breadcrumbs svg{flex-shrink:0}
+.breadcrumbs .crumb-chevron{color:#9bacc4}
+.breadcrumbs a{display:flex;align-items:center;justify-content:center;min-height:26px;padding:5px 6px;border-radius:6px;background:transparent;color:#536c94;text-decoration:none}
+.breadcrumbs a:hover{background:#deebfd;color:#213a8f}
+.breadcrumbs a:focus-visible{outline:2px solid #213a8f;outline-offset:2px}
+.crumb-section{display:inline-flex;align-items:center;gap:7px;color:#61738c;font-weight:400}
+.crumb-current{display:inline-flex;align-items:center;min-height:25px;padding:4px 9px;border:1px solid #d0e0f5;border-radius:6px;background:#e3eefc;color:#213a8f;font-weight:500}
+.app-shell>.scope-picker{margin-top:162px}
+@media(max-width:600px){.app-shell>.scope-picker{margin-top:16px}}
+@media(max-width:600px){main>.breadcrumbs{font-size:11px}.breadcrumbs ol,.breadcrumbs li{gap:5px}.crumb-section{gap:5px}.crumb-current{padding:4px 7px}}

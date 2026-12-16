@@ -1,4 +1,5 @@
 import {BrandStrip} from './Branding'
+import {ProphetEda} from './ProphetEda'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { init, use } from 'echarts/core'
 import type { EChartsOption } from 'echarts'
@@ -12,6 +13,7 @@ use([BarChart, HeatmapChart, LineChart, ScatterChart, GridComponent, LegendCompo
 export type DatasetRow = { date: string } & Record<string, number | string | null>
 type Kpi = { id: string; name: string; unit: string }
 type Dataset = {
+  id?: string
   dataset_code: string
   description: string
   interval: string
@@ -209,6 +211,7 @@ export function DatasetEda({ dataset, kpis, onClose, sidePanel = false }: {
             {' '}(r = {strongest.result.r.toFixed(2)}, {strongest.result.count} paired rows).</li>}
         </ul></section>
         <section><h3>Trend over time</h3><Chart options={trend} label={`${kpi?.name} over time`} /></section>
+        {kpi && <ProphetEda datasetId={dataset.id} kpi={kpi} Chart={Chart} />}
         <section><h3>Value distribution</h3><Chart options={distribution} label={`${kpi?.name} histogram`} /></section>
         {comparison && <section><div className="eda-section-heading"><div><h3>KPI relationship</h3><p>Each point represents one row with values for both KPIs.</p></div>
           <label>Compare with<select value={comparison.id} onChange={event => setCompareKpiId(event.target.value)}>

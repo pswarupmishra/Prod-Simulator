@@ -252,6 +252,19 @@ class SimulationInputRun(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class SimulationRunPrediction(Base):
+    __tablename__ = "simulation_run_predictions"
+    __table_args__ = (UniqueConstraint("input_run_id", "request_key", name="uq_prediction_request"),)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid4)
+    prediction_code: Mapped[str] = mapped_column(String(60), unique=True)
+    request_key: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    input_run_id: Mapped[str] = mapped_column(ForeignKey("simulation_input_runs.id", ondelete="CASCADE"), index=True)
+    values: Mapped[list] = mapped_column(JSON)
+    manifest: Mapped[dict] = mapped_column(JSON)
+    created_by: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
 class PlanCell(Base):
     __tablename__ = "plan_cells"
     __table_args__ = (UniqueConstraint("revision_id", "kpi_id", "plant_date", name="uq_plan_cell"),)

@@ -1,5 +1,7 @@
 import importlib.metadata
 import platform
+from functools import lru_cache
+from pathlib import Path
 
 import numpy as np
 
@@ -40,7 +42,20 @@ class TimesFM3MlxProvider(Provider):
         if self._forecaster is not None:
             return self._forecaster
         if not self.checkpoint:
-            raise ProviderError("TIMESFM_CHECKPOINT is not configured")
+            try:
+                from huggingface_hub import snapshot_download
+
+                self.checkpoint = snapshot_download(
+                    "google/timesfm-3.0-pytorch",
+                    revision="297aa8f81ab7e152fa70c00de64e2da596d50572",
+                    local_files_only=True,
+                )
+            except Exception as exc:
+                raise ProviderError(
+                    "Configure TIMESFM_CHECKPOINT with a downloaded TimesFM 3 checkpoint. No automatic download or fallback is used."
+                ) from exc
+        if not Path(self.checkpoint).exists():
+            raise ProviderError("The configured TimesFM checkpoint does not exist locally.")
         try:
             from timesfm3.mlx.timesfm3_forecaster import ModelConfig, TimesFM3Forecaster
 
@@ -51,10 +66,15 @@ class TimesFM3MlxProvider(Provider):
         return self._forecaster
 
     def validate(self, y: np.ndarray, c: np.ndarray, horizon: int) -> None:
-        super().validate(y, c, horizon)
+        if y.ndim != 2 or y.shape[0] < 1 or y.shape[1] < 2:
+            raise ProviderError("At least one Y target and two historical periods are required")
+        if c.ndim != 2 or c.shape[1] != y.shape[1] + horizon:
+            raise ProviderError("X predictors must cover historical and future periods")
+        if not np.isfinite(y).all() or not np.isfinite(c).all():
+            raise ProviderError("All model inputs must be finite numeric values")
         if y.shape[0] + c.shape[0] > 32:
             raise ProviderError("TimesFM 3 checkpoint supports at most 32 variates")
-        if y.shape[1] > 16000 or horizon > 1000:
+        if y.shape[1] > 16000 or not 1 <= horizon <= 1000:
             raise ProviderError("TimesFM 3 context or horizon limit exceeded")
 
     def forecast(
@@ -69,7 +89,7 @@ class TimesFM3MlxProvider(Provider):
         )
         point = np.asarray(out.forecast)
         quantiles = np.asarray(out.quantiles)
-        if point.shape != (3, horizon) or quantiles.shape != (3, horizon, 9):
+        if point.shape != (y.shape[0], horizon) or quantiles.shape != (y.shape[0], horizon, 9):
             raise ProviderError(
                 f"unexpected TimesFM output shapes {point.shape}, {quantiles.shape}"
             )
@@ -89,3 +109,9 @@ class TimesFM3MlxProvider(Provider):
             "device": f"MLX/{platform.machine()}",
             "license_use": "non-commercial, non-production only",
         }
+
+
+@lru_cache(maxsize=1)
+def simulation_timesfm_provider():
+    """Keep one local model loaded; the prediction service serializes inference."""
+    return TimesFM3MlxProvider()

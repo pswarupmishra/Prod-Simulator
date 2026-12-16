@@ -6,6 +6,8 @@ services:
     environment:
       DATABASE_URL: sqlite:////app/data/vizflow.db
       DEMO_DATABASE_URL: sqlite:////app/data/vizflow-demo.db
+      VIZFLOW_BOOTSTRAP_PASSWORD: ${VIZFLOW_BOOTSTRAP_PASSWORD:-ChangeMe@123!}
+      VIZFLOW_SECURE_COOKIES: ${VIZFLOW_SECURE_COOKIES:-false}
     volumes:
       - vizflow-data:/app/data
     ports:

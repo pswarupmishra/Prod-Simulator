@@ -41,6 +41,9 @@ DemoSessionLocal = sessionmaker(demo_engine, expire_on_commit=False)
 
 def ensure_demo_schema_compatibility():
     """Apply small SQLite-only compatibility upgrades without resetting demo data."""
+    from .prediction_schema import upgrade_prediction_history
+    with demo_engine.begin() as connection:
+        upgrade_prediction_history(connection)
     inspector = inspect(demo_engine)
     if "simulation_input_runs" in inspector.get_table_names():
         if "name" not in {column["name"] for column in inspector.get_columns("simulation_input_runs")}:

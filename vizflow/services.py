@@ -22,7 +22,7 @@ def catalogue(db: Session, unit_id: str, set_version: int):
 
 
 def assert_unit(caller_units: set[str], unit_id: str):
-    if unit_id not in caller_units:
+    if "*" not in caller_units and unit_id not in caller_units:
         raise HTTPException(403, detail={"code": "unit_access_denied", "unit_id": unit_id})
 
 

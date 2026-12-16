@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 
-from fastapi import Header, HTTPException
+from fastapi import HTTPException, Request
 
 
 @dataclass(frozen=True)
@@ -14,9 +14,8 @@ class Principal:
             raise HTTPException(403, detail={"code": "role_denied"})
 
 
-def principal(
-    x_user_id: str = Header(default="demo-planner"),
-    x_role: str = Header(default="planner"),
-    x_units: str = Header(default="HSM-2"),
-) -> Principal:
-    return Principal(x_user_id, x_role, {x.strip() for x in x_units.split(",") if x.strip()})
+def principal(request: Request) -> Principal:
+    from .identity import authorize_business
+
+    user = authorize_business(request)
+    return Principal(user["username"], "admin" if user["is_superadmin"] else "planner", {"*"})

@@ -1,0 +1,92 @@
+/* Compact application shell: static header and less vertical chrome. */
+.app-shell{grid-template-rows:64px 1fr}
+.topbar{position:static;top:auto;margin:0;height:64px;grid-template-rows:64px;border-radius:0;box-shadow:none;overflow:hidden}
+.header-main{height:64px;padding:7px 24px;border-radius:0;border:0;border-bottom:2px solid #213a8f;box-shadow:none;gap:18px}
+.header-main .brand{gap:22px}
+.header-main .jsw-logo{width:144px;height:45px}
+.header-main .brand-product{max-width:none;font-size:16px;white-space:normal;display:block}
+.top-actions{margin-left:auto}
+.app-shell>.topbar{overflow:visible}
+.header-main .top-actions{display:flex}
+.header-main .brand-product{display:flex;align-items:center;gap:18px;line-height:1.2}
+.brand-product>strong{font-size:23px;font-weight:600;letter-spacing:-.025em;color:#192d70;white-space:nowrap}
+.brand-product>strong>span{color:#213a8f}
+.brand-product .brand-tagline{border-left:1px solid #b9cce7;padding-left:18px;font-size:13px;font-weight:500;letter-spacing:.01em;color:#52637b;line-height:1.35;max-width:200px}
+@media(max-width:900px){.header-main .brand-product{display:flex;gap:12px}.brand-product>strong{font-size:21px}.brand-product .brand-tagline{font-size:12px;padding-left:12px}}
+@media(max-width:600px){.header-main .brand-product{display:flex;flex-direction:column;align-items:flex-start;gap:3px}.brand-product>strong{font-size:19px}.brand-product .brand-tagline{border:0;padding:0;font-size:10px}}
+.app-shell>aside{height:calc(100dvh - 64px);min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#5c73b8 transparent;padding:18px 12px 14px}
+.project{padding:0 8px 16px;gap:9px}
+.project-icon{width:34px;height:34px}
+.project strong{font-size:14px}
+.project small{font-size:11px;margin-top:1px}
+.app-shell>aside :is(nav a,.nav-group a){min-height:35px;padding:7px 10px;line-height:1.4;font-size:13px}
+.app-shell>aside .nav-submenu a{font-size:12px}
+.nav-group,.documentation-nav{margin-top:12px;padding-top:12px}
+.nav-group>span{padding-bottom:5px}
+.workspace{padding-top:12px}
+main{padding:20px clamp(22px,3vw,42px) 28px}
+.breadcrumbs{margin-bottom:10px;font-size:12px;line-height:1.5}
+main>header{min-height:80px;padding:16px 20px;border-radius:10px;gap:18px;box-shadow:0 3px 10px #213a8f10}
+main>header h1{font-size:25px;line-height:1.2;margin-bottom:5px}
+main>header .subtitle{font-size:14px;line-height:1.45}
+.primary{min-height:36px;padding:8px 14px;font-size:13px}
+.secondary{min-height:36px;padding:8px 12px}
+.mapping-context,.scenario-context{margin-top:16px;padding:11px 14px;gap:10px}
+.mapping-context select,.scenario-context select{height:35px}
+.scope-picker{margin:145px clamp(22px,3vw,42px) 0;min-height:76px;padding:11px 14px}
+.scope-picker select{height:35px}
+.has-scope #library .toolbar{margin-top:110px}
+.toolbar{margin-top:18px}
+.result-summary{margin:16px 0 8px}
+.search input,.toolbar select{min-height:36px;height:36px}
+th{height:38px}
+td{height:46px;padding:8px 12px;font-size:13px}
+.simulation-list-table td{padding:10px 12px;font-size:13px}
+.simulation-list-table th{padding:10px 12px}
+.simulation-list-count{padding:12px 16px}
+.settings-section{margin-top:20px}
+.config-grid{margin-top:20px;gap:14px}
+.config-head,.panel-title,.data-scenarios-head{padding:13px 16px;min-height:0}
+.config-head h2,.panel-title h2,.data-scenarios-head h2{font-size:15px}
+.config-head p,.panel-title p,.data-scenarios-head p{margin-top:4px;font-size:12px;line-height:1.45}
+.option-row{min-height:48px;padding:8px 14px}
+.option-icon{height:28px;width:28px}
+.mapping-workspace,.scenario-builder,.simulation-builder{margin-top:16px;gap:14px}
+.mapping-kpi{min-height:52px;padding:8px}
+.mapping-kpi strong{font-size:13px}
+.kpi-pool,.variable-panel{min-height:300px}
+.drop-list{min-height:220px}
+.drop-empty{min-height:190px}
+.saved-maps,.saved-scenarios,.saved-datasets,.data-scenarios,.simulation-list-table{margin-top:18px}
+.simulation-group-card>header{padding:13px 16px}
+.simulation-group-card>header h3{font-size:15px}
+.simulation-group-card>header p{margin-top:4px;font-size:12px}
+.simulation-card{padding:14px}
+.workbook-flow{margin-top:18px}
+.workbook-stage>header{padding:14px 16px!important}
+.workbook-stage>header h2{font-size:16px;margin-top:3px}
+.workbook-stage-items{padding:10px;gap:8px}
+.workbook-stage-items>a{min-height:68px;padding:10px}
+.workbook-stage-items strong{font-size:13px}
+.workbook-stage-items small{font-size:12px;margin-top:3px}
+.workbook-legend{padding:12px 16px;margin-top:16px}
+.guide-layout{margin-top:20px;gap:24px}
+.guide-toc{top:20px;padding:14px 12px}
+.guide-toc button{padding:7px}
+.guide-article{padding:24px}
+.guide-section{scroll-margin-top:20px}
+.guide-eyebrow{margin-bottom:5px}
+/* Minimal typography: restrained weights, natural spacing, readable sizes. */
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+h1,h2,h3{font-weight:500;letter-spacing:-.02em}
+main>header h1{font-weight:500;letter-spacing:-.025em}
+.header-main .brand-product .brand-tagline{font-weight:400;letter-spacing:0;color:#64717d}
+.app-shell>aside :is(nav a,.nav-group a){font-weight:400}
+.app-shell>aside :is(nav,.nav-group) a.active{font-weight:500}
+.project strong,.primary,.secondary{font-weight:500}
+.workbook-stage>header h2,.workbook-stage-items strong,.config-head h2,.panel-title h2,.data-scenarios-head h2,.mapping-kpi strong,.kpi-name strong,.simulation-card strong{font-weight:500}
+th,.simulation-list-table th{font-weight:500;letter-spacing:.015em}
+.guide-section h2,.guide-section h3{font-weight:500}
+@media(max-width:900px){.app-shell{grid-template-rows:64px 1fr}.app-shell>aside{padding:16px 8px}.project{padding:0 8px 14px}.app-shell>aside :is(nav a,.nav-group a){font-size:0}.app-shell>aside nav a span{font-size:16px}.header-main .brand-product{font-size:14px;max-width:430px}.scope-picker{margin:145px 22px 0}.has-scope #library .toolbar{margin-top:150px}}
+@media(max-width:700px){main>header{flex-direction:row;align-items:center;padding:15px 16px}main>header h1{font-size:23px}.header-main{padding:8px 16px}.header-main .brand-product{font-size:13px}.header-main .jsw-logo{width:120px;height:38px}}
+@media(max-width:600px){.topbar{position:static;height:64px;grid-template-rows:64px}.header-main .brand{gap:12px}.header-main .brand-product{font-size:12px;max-width:220px}.top-actions{display:none}main{padding:18px 15px 24px}main>header{flex-wrap:wrap}.scope-picker{margin:16px 15px 0}.has-scope #library .toolbar{margin-top:18px}.guide-article{padding:20px}}

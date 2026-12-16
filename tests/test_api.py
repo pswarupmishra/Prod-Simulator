@@ -1,6 +1,7 @@
 from io import BytesIO
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
 from openpyxl import load_workbook
 
@@ -9,6 +10,12 @@ from vizflow.worker import run_once
 
 client = TestClient(app)
 HEADERS = {"X-User-Id": "test-planner", "X-Role": "planner", "X-Units": "HSM-2"}
+
+
+@pytest.fixture(scope="module", autouse=True)
+def authenticated_api():
+    assert client.post("/api/v1/auth/login", json={"username": "superadmin", "password": "ChangeMe@123!"}).status_code == 200
+    assert client.post("/api/v1/auth/password", json={"current_password": "ChangeMe@123!", "new_password": "Test-Admin-Password-2026"}).status_code == 200
 
 
 def scenario(plan=None, targets=None):
@@ -102,7 +109,7 @@ def test_target_count_missing_plan_and_access_rejected():
     assert created.json()["valid"] is False
     assert (
         client.get("/api/v1/units/HSM-2/kpis", headers={**HEADERS, "X-Units": "OTHER"}).status_code
-        == 403
+        == 200  # Client-supplied scope headers cannot change authenticated access.
     )
 
 
@@ -387,7 +394,7 @@ def test_mapping_backed_scenario_versions_and_detects_inconsistency():
     assert latest[0]["inconsistent"] is False
 
 
-def test_historical_dataset_is_scenario_linked_and_gets_business_id():
+def test_historical_dataset_is_scenario_linked_and_gets_business_id(monkeypatch):
     library = client.get(
         "/api/v1/kpis?site=VJNR&process=Hot%20Rolling&plant=HSM-2", headers=HEADERS
     ).json()["items"]
@@ -440,6 +447,12 @@ def test_historical_dataset_is_scenario_linked_and_gets_business_id():
     assert len(listed) == 1
     assert listed[0]["source"] == "csv"
     assert listed[0]["description"] == ""
+    analysis_url = f"/api/v1/historical-datasets/{listed[0]['id']}/eda/prophet"
+    analysis = client.get(analysis_url, params={"kpi_id": ids["slab_mt"]})
+    assert analysis.status_code == 422
+    assert "eight" in analysis.json()["detail"]
+    assert client.get(analysis_url, params={"kpi_id": "unmapped"}).status_code == 422
+    assert TestClient(app).get(analysis_url, params={"kpi_id": ids["slab_mt"]}).status_code == 401
 
     group = client.post("/api/v1/simulation-groups", headers=HEADERS,
                         json={**context, "name": "Deletion test group"}).json()
@@ -463,6 +476,55 @@ def test_historical_dataset_is_scenario_linked_and_gets_business_id():
     assert saved_run.status_code == 201
     assert saved_run.json()["run_code"].startswith("SIMRUN-")
     assert saved_run.json()["description"] == "Production outlook input assumptions"
+    from vizflow.forecasting.base import ForecastOutput, ProviderError
+    from vizflow.forecasting.simulation_prediction import inference_lock
+    import numpy as np
+
+    class TestProvider:
+        calls = 0
+        fail = True
+        def forecast(self, y, c, horizon, settings):
+            self.calls += 1
+            if self.fail:
+                raise ProviderError("Model unavailable")
+            assert y.shape == (1, 2) and c.shape == (1, 4)
+            q = np.tile(np.arange(1., 10.), (1, horizon, 1))
+            return ForecastOutput(q[:, :, 4], q)
+        def manifest(self):
+            return {"provider": "test"}
+
+    provider = TestProvider()
+    monkeypatch.setattr("vizflow.forecasting.timesfm3_mlx.simulation_timesfm_provider", lambda: provider)
+    prediction_url = input_url + f"/{saved_run.json()['id']}/prediction"
+    assert client.get(prediction_url).json()["status"] == "pending"
+    assert TestClient(app).post(prediction_url).status_code == 401
+    assert client.post(prediction_url).status_code == 503
+    assert client.get(prediction_url).json()["status"] == "pending"
+    with inference_lock:
+        assert client.post(prediction_url).status_code == 409
+    provider.fail = False
+    predicted = client.post(prediction_url, headers={"Idempotency-Key": "prediction-request-1"})
+    assert predicted.status_code == 200
+    assert predicted.json()["values"][0][ids["production_mt"]] == {"min": 1., "median": 5., "max": 9.}
+    assert client.get(prediction_url).json()["id"] == predicted.json()["id"]
+    assert client.post(prediction_url, headers={"Idempotency-Key": "prediction-request-1"}).json()["id"] == predicted.json()["id"]
+    repeated = client.post(prediction_url + 's', headers={"Idempotency-Key": "prediction-request-2"})
+    assert repeated.status_code == 200
+    assert repeated.json()["id"] != predicted.json()["id"]
+    assert repeated.json()["prediction_code"] != predicted.json()["prediction_code"]
+    history = client.get(prediction_url + 's').json()['items']
+    assert [item['id'] for item in history] == [repeated.json()['id'], predicted.json()['id']]
+    assert 'values' not in history[0]
+    assert client.get(prediction_url + 's/' + predicted.json()['id']).json()['values'] == predicted.json()['values']
+    assert client.get(prediction_url + 's/unknown').status_code == 404
+    report_url = prediction_url + 's/' + predicted.json()['id'] + '/report'
+    report = client.get(report_url)
+    assert report.status_code == 200 and report.content.startswith(b'%PDF-')
+    assert report.headers['content-type'] == 'application/pdf'
+    assert 'attachment;' in report.headers['content-disposition']
+    assert client.get(report_url).content == report.content
+    assert TestClient(app).get(report_url).status_code == 401
+    assert provider.calls == 3
     assert client.get(input_url, headers=HEADERS).json()["items"][0]["values"] == inputs
     assert client.post(input_url, headers=HEADERS, json={"values": []}).status_code == 422
     assert client.post(input_url, headers=HEADERS, json={"values": [{"date": day} for day in template["dates"]]}).status_code == 422

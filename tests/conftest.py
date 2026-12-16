@@ -20,6 +20,8 @@ def clean_database():
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     seed(days=365, cutoff=date(2026, 12, 12))
+    from vizflow.identity import initialize_identity
+    initialize_identity()
     yield
     engine.dispose()
     os.unlink(_test_db_path)
