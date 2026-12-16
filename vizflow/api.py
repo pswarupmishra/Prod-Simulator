@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from .auth import Principal, principal
 from .forecasting.model_parameters import PredictionOptions, ModelParameters
 from .forecasting.segment_analysis import SegmentOptions
+from .forecasting.predictor_series import PredictorSeriesOptions
 from .db import get_db
 from .demo import demo_status, reset_demo_database
 from .models import (
@@ -1038,6 +1039,7 @@ def simulation_input_context(db: Session, simulation_id: str, who: Principal):
                              and math.isfinite(row[kpi["id"]])]
         kpi["historical_min"] = min(historical_values) if historical_values else None
         kpi["historical_max"] = max(historical_values) if historical_values else None
+        kpi["historical_values"] = historical_values
     return simulation, dataset, dates, kpis
 
 
@@ -1054,6 +1056,32 @@ def list_simulation_input_runs(simulation_id: str, db: Session = Depends(get_db)
     rows = db.scalars(select(SimulationInputRun).where(SimulationInputRun.simulation_id == simulation.id).order_by(SimulationInputRun.created_at.desc()))
     return {"dates": dates, "x_kpis": kpis, "interval": dataset.interval,
             "items": [simulation_input_run_record(item) for item in rows]}
+
+
+@router.post('/simulations/{simulation_id}/predictor-series')
+def generate_predictor_series(simulation_id: str, body: PredictorSeriesOptions, db: Session = Depends(get_db), who: Principal = Depends(principal)):
+    from .forecasting.predictor_series import forecast_predictor
+    from .forecasting.simulation_prediction import inference_lock
+    from .forecasting.timesfm3_mlx import simulation_timesfm_provider
+    simulation, dataset, dates, kpis = simulation_input_context(db, simulation_id, who)
+    if simulation.is_archived:
+        raise HTTPException(409, 'Archived simulations cannot generate predictor inputs.')
+    if body.kpi_id not in {k['id'] for k in kpis}:
+        raise HTTPException(422, 'Select a predictor from this simulation’s KPI mapping.')
+    if body.dates != dates:
+        raise HTTPException(409, 'The simulation periods have changed. Reload the input grid.')
+    if not inference_lock.acquire(blocking=False):
+        raise HTTPException(409, 'VizFlow AI is processing another prediction. Try again shortly.')
+    try:
+        try:
+            values = forecast_predictor(simulation_timesfm_provider(), dataset, body.kpi_id, dates)
+            return {'dates': dates, 'values': values}
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(503, 'VizFlow AI time-series prediction is unavailable. Check model setup and try again.') from exc
+    finally:
+        inference_lock.release()
 
 
 @router.post("/simulations/{simulation_id}/input-runs", status_code=201)

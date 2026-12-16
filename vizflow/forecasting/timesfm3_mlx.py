@@ -77,7 +77,7 @@ class TimesFM3MlxProvider(Provider):
         out = forecaster.predict(
             y[:, -context:].astype(np.float32),
             horizon=horizon,
-            past_future_covariates=c[:, -(context + horizon) :].astype(np.float32),
+            past_future_covariates=c[:, -(context + horizon) :].astype(np.float32) if c.shape[0] else None,
             return_quantiles=True,
             sort_quantiles=True,
             **{key: value for key, value in parameters.items() if key != "max_context_length"},

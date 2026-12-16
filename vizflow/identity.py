@@ -370,7 +370,7 @@ def required_operation(path, method):
             return "simulation.view"
         if path.endswith("/archive"):
             return "simulation.archive"
-        if path.endswith("/input-runs"):
+        if path.endswith(("/input-runs", "/predictor-series")):
             return "input.manage"
         return "simulation.manage"
     if resource in {"scenarios", "revisions"}:

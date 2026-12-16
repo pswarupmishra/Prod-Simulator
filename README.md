@@ -36,6 +36,26 @@ Simulation prediction now selects a backend for the operating system: native App
 
 ## Named users and group access
 
+### Populate future X predictor columns
+
+In **Add simulation run**, click an X KPI column header. Alongside statistical
+distributions, two mutually exclusive checkbox modes are available:
+
+- **Populate from Time Series Prediction** forecasts that KPI independently from
+  its timestamped history, fills the configured horizon with median forecasts,
+  and shows an indeterminate progress indicator (the model does not report a
+  completion percentage).
+- **MC Simulation** uses empirical bootstrap sampling from historical observations.
+  Set 100–100,000 paths (at most 5 million generated points); a completed-path
+  counter and progress bar show actual progress. One randomly selected path fills
+  the column. Independent bootstrap sampling preserves the marginal historical
+  distribution, not trend, seasonality or cross-KPI dependence.
+
+Both modes replace only the selected column and leave values editable. Statistical
+distribution min/max controls do not clip either mode. Save the simulation run to
+persist generated values. The AI mode rejects stale grid dates/configuration and
+uses the configured OS/architecture-specific backend.
+
 The first startup creates `superadmin` with the bootstrap password `ChangeMe@123!`. You must change it on first sign-in. Set `VIZFLOW_BOOTSTRAP_PASSWORD` (12–128 characters) before first startup to use a different initial password. Changing this environment variable later does not reset an existing account. Use HTTPS and `VIZFLOW_SECURE_COOKIES=true` for hosted deployments. Keep the app on a trusted network until the bootstrap password is changed.
 
 After sign-in, Workbook is the landing page. In **Admin → User Management**, create groups and select their allowed operations, then create named users and assign one or more groups. Select the corresponding view operation when granting create/edit access. Permissions combine across groups and are checked on every API request, in both primary and demo mode. The built-in superadmin has all operations and cannot be deactivated or edited through the user grid. Other users can be deactivated without deleting their records. Passwords are hashed; new/reset passwords require a first-sign-in change. Use the account menu to change your password or sign out. Sessions expire after eight hours; five failed sign-ins lock that account for 15 minutes.
