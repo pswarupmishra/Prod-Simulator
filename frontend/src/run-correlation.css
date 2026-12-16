@@ -1,0 +1,14 @@
+.run-combined-data{overflow:auto}
+.run-combined-data>.dataset-explore-scroll{min-height:240px;flex-shrink:0}
+.run-grid-pagination{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;flex-shrink:0;padding:10px 0;font-size:12px;color:#405575}
+.run-grid-pagination label{display:flex;align-items:center;gap:6px}.run-grid-pagination select,.run-grid-pagination button{font:inherit;border:1px solid #cbd8e9;border-radius:5px;padding:5px 9px;background:#f4f8fd;color:#253d80}.run-grid-pagination button:disabled{opacity:.4}
+.run-correlation{flex-shrink:0;margin:10px 0;padding:12px;border:1px solid #d3dfef;border-radius:8px;background:#fff}
+.run-correlation h3{font-size:14px;margin:0;color:#233d80}.run-correlation h3 small{font-size:11px;font-weight:400;margin-left:10px;color:#64748b}
+.run-correlation p{font-size:11px;line-height:1.5;color:#576a86;margin:6px 0}
+.run-correlation-scroll{overflow:auto;max-height:220px}.run-correlation table{width:100%;border-collapse:collapse;font-size:12px}
+.run-correlation th,.run-correlation td{padding:7px 10px!important;border:1px solid #e0e7f1;background:#fff;text-align:center}
+.run-correlation thead th{background:#f0f5fc;font-weight:600;min-width:135px}.run-correlation th span:not(.correlation-label),.run-correlation td small{display:block;font-size:10px;color:#61728c;margin-top:3px}
+.correlation-label{display:inline-block;border-radius:5px;padding:5px 8px;white-space:nowrap;font-size:11px}.correlation-label.scope-0{background:#eae4ff;color:#5138a0}.correlation-label.scope-1{background:#deedff;color:#1855a0}.correlation-label.scope-2{background:#d8f5e9;color:#087455}
+.correlation-inference{margin-top:12px;padding:12px 14px;border:1px solid #d8e3f3;border-left:3px solid #283f88;border-radius:6px;background:#f5f8fe;white-space:normal}
+.correlation-inference h4{margin:0 0 8px;font-size:13px;color:#273f85}.correlation-inference ul{margin:10px 0;padding-left:18px}.correlation-inference li{margin:10px 0;font-size:12px;white-space:normal}.correlation-inference li>strong{color:#2d4267}
+.inference-status{display:inline-block;margin-left:8px;padding:3px 6px;border-radius:4px;font-size:10px;font-weight:600}.inference-status.review{background:#fff0d5;color:#805200}.inference-status.consistent{background:#daf3e8;color:#096540}.inference-status.unavailable{background:#e7ecf3;color:#52647a}

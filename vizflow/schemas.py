@@ -38,7 +38,7 @@ class KPIUpdate(BaseModel):
 
 
 class KPIConfigCreate(BaseModel):
-    kind: Literal["category", "data_type", "unit", "site", "process", "plant"]
+    kind: Literal["category", "data_type", "unit", "site", "process", "plant", "workspace"]
     value: str = Field(max_length=100)
     label: str = Field(min_length=1, max_length=100)
 
@@ -186,6 +186,6 @@ class RevisionCreate(BaseModel):
 
 class RunCreate(BaseModel):
     revision_id: str
-    provider: Literal["deterministic", "timesfm3_mlx"] = "deterministic"
+    provider: Literal["deterministic", "timesfm3_mlx", "timesfm3_auto", "timesfm3_torch", "vizflow_ai"] = "deterministic"
     settings: dict = Field(default_factory=dict)
     acknowledged_warning_ids: list[str] = Field(default_factory=list)

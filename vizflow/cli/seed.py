@@ -79,6 +79,9 @@ def seed(days=365, cutoff=None):
                         source_revision="seed-v1",
                     )
                 )
+        db.flush()
+        from ..workspace_schema import seed_workspace_options
+        seed_workspace_options(db.connection())
         db.commit()
 
 

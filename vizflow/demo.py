@@ -120,6 +120,9 @@ def seed_demo_data(db: Session, days: int = 120):
                     source_revision="demo-v1",
                 )
             )
+    db.flush()
+    from .workspace_schema import seed_workspace_options
+    seed_workspace_options(db.connection())
     db.commit()
 
 

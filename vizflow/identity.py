@@ -12,8 +12,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy import JSON, Boolean, ForeignKey, Integer, String, select
 from sqlalchemy.orm import Mapped, mapped_column
 
-from .db import Base, SessionLocal, engine
-from .models import uuid4
+from .db import Base, SessionLocal, DemoSessionLocal, engine
+from .models import uuid4, KPIConfigOption, KPILibraryScope
 
 # Stable permission keys are intentionally independent of UI labels and AD groups.
 OPERATIONS = [
@@ -175,6 +175,21 @@ class AccessSession(Base):
     expires_at: Mapped[int] = mapped_column(Integer)
 
 
+class AccessContext(Base):
+    __tablename__ = "access_contexts"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid4)
+    user_id: Mapped[str] = mapped_column(ForeignKey("access_users.id", ondelete="CASCADE"), index=True)
+    site: Mapped[str] = mapped_column(String(100))
+    process: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    plant: Mapped[str | None] = mapped_column(String(100), nullable=True)
+
+
+class AccessWorkspace(Base):
+    __tablename__ = "access_workspaces"
+    user_id: Mapped[str] = mapped_column(ForeignKey("access_users.id", ondelete="CASCADE"), primary_key=True)
+    workspace: Mapped[str] = mapped_column(String(100), primary_key=True)
+
+
 def hash_password(password):
     salt = secrets.token_hex(16)
     digest = hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), 600_000).hex()
@@ -203,6 +218,8 @@ def initialize_identity():
         AccessGroup.__table__,
         AccessMembership.__table__,
         AccessSession.__table__,
+        AccessContext.__table__,
+        AccessWorkspace.__table__,
     ]
     Base.metadata.create_all(engine, tables=tables)
     with SessionLocal() as db:
@@ -294,6 +311,9 @@ def user_record(db, user):
         "group_ids": [g.id for g in groups],
         "groups": [g.name for g in groups],
         "operations": sorted(permissions(db, user)),
+        "contexts": [{"site": c.site, "process": c.process, "plant": c.plant}
+                     for c in db.scalars(select(AccessContext).where(AccessContext.user_id == user.id))],
+        "workspaces": list(db.scalars(select(AccessWorkspace.workspace).where(AccessWorkspace.user_id == user.id).order_by(AccessWorkspace.workspace))),
     }
 
 
@@ -344,7 +364,7 @@ def required_operation(path, method):
     if resource == "historical-datasets":
         return "dataset.view" if read else "dataset.manage"
     if resource in {"simulations", "simulation-groups"}:
-        if path.endswith(("/prediction", "/predictions")):
+        if path.endswith(("/prediction", "/predictions", "/segment-analysis")):
             return "simulation.view" if read else "forecast.run"
         if read:
             return "simulation.view"
@@ -396,6 +416,8 @@ class UserBody(BaseModel):
     group_ids: list[str]
     is_active: bool = True
     directory_id: str | None = Field(default=None, max_length=200)
+    contexts: list[dict[str, str | None]] = Field(default_factory=list, max_length=200)
+    workspaces: list[str] = Field(default_factory=list, max_length=200)
 
 
 @router.post("/auth/login")
@@ -517,7 +539,28 @@ def access_catalogue(identity=Depends(identity_admin)):
                 user_record(db, u)
                 for u in db.scalars(select(AccessUser).order_by(AccessUser.username))
             ],
+            "context_options": context_options(),
         }
+
+
+def context_options():
+    """Stable business dimension values; grants apply in primary and demo mode."""
+    from sqlalchemy import inspect
+    options = {kind: set() for kind in ('site', 'process', 'plant', 'workspace')}
+    for factory in (SessionLocal, DemoSessionLocal):
+        with factory() as db:
+            if not inspect(db.bind).has_table('kpi_config_options'):
+                continue
+            if factory is DemoSessionLocal and inspect(db.bind).has_table('kpi_library_scopes') and 'workspace' not in {c['name'] for c in inspect(db.bind).get_columns('kpi_library_scopes')}:
+                from .db import ensure_demo_schema_compatibility
+                ensure_demo_schema_compatibility()
+            for row in db.scalars(select(KPIConfigOption).where(KPIConfigOption.kind.in_(options))):
+                options[row.kind].add(row.value)
+            if inspect(db.bind).has_table('kpi_library_scopes'):
+                for scope in db.scalars(select(KPILibraryScope)):
+                    for kind in options:
+                        options[kind].add(getattr(scope, kind))
+    return {kind: sorted(values) for kind, values in options.items()}
 
 
 @router.post("/admin/groups", status_code=201)
@@ -557,6 +600,23 @@ def save_user(body: UserBody, user_id: str | None = None, identity=Depends(ident
     if not username or not display_name or not body.group_ids:
         raise HTTPException(422, "Enter a username, display name and at least one group.")
     with SessionLocal() as db:
+        contexts = []
+        options = context_options()
+        workspaces = sorted(set(body.workspaces))
+        if (body.is_active and not workspaces) or not set(workspaces) <= set(options['workspace']):
+            raise HTTPException(422, "Assign at least one configured workspace to an active user.")
+        for context in body.contexts:
+            site = (context.get("site") or "").strip()
+            process = (context.get("process") or "").strip() or None
+            plant = (context.get("plant") or "").strip() or None
+            if not site or (plant and not process) or any(len(v or "") > 100 for v in (site, process, plant)):
+                raise HTTPException(422, "Each context requires a site; plant access also requires a process.")
+            if (site, process, plant) in contexts:
+                raise HTTPException(422, "Duplicate context assignment.")
+            if any(value and value not in options[kind] for kind, value in
+                   [('site', site), ('process', process), ('plant', plant)]):
+                raise HTTPException(422, "Select configured site, process and plant values.")
+            contexts.append((site, process, plant))
         user = db.get(AccessUser, user_id) if user_id else AccessUser()
         if not user:
             raise HTTPException(404, "User not found.")
@@ -574,6 +634,8 @@ def save_user(body: UserBody, user_id: str | None = None, identity=Depends(ident
             raise HTTPException(403, "Only superadmin can assign or change administration users.")
         if user_id == identity["id"]:
             raise HTTPException(403, "Ask another administrator to change your account or groups.")
+        if body.is_active and not body.contexts:
+            raise HTTPException(422, "Assign at least one library context to an active user.")
         duplicate = db.scalar(
             select(AccessUser).where(
                 AccessUser.username == username, AccessUser.id != (user_id or "")
@@ -610,6 +672,15 @@ def save_user(body: UserBody, user_id: str | None = None, identity=Depends(ident
         ):
             db.delete(membership)
         db.flush()
+        for context in db.scalars(select(AccessContext).where(AccessContext.user_id == user.id)):
+            db.delete(context)
+        for site, process, plant in contexts:
+            db.add(AccessContext(user_id=user.id, site=site, process=process, plant=plant))
+        for assignment in db.scalars(select(AccessWorkspace).where(AccessWorkspace.user_id == user.id)):
+            db.delete(assignment)
+        db.flush()
+        for workspace in workspaces:
+            db.add(AccessWorkspace(user_id=user.id, workspace=workspace))
         for group in groups:
             db.add(AccessMembership(user_id=user.id, group_id=group.id))
         for session in db.scalars(select(AccessSession).where(AccessSession.user_id == user.id)):

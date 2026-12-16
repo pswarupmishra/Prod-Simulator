@@ -100,7 +100,7 @@ def test_pdf_is_printable_deterministic_and_has_requested_sections():
     assert pdf.startswith(b"%PDF-")
     assert pdf == build_management_report(context)
     reader = PdfReader(BytesIO(pdf))
-    assert len(reader.pages) >= 5
+    assert len(reader.pages) == 4
     text = "\n".join(page.extract_text() for page in reader.pages)
     for expected in [
         "Executive readout",
@@ -111,12 +111,17 @@ def test_pdf_is_printable_deterministic_and_has_requested_sections():
         "15 Dec 2026, 22:05:00 IST",
         "Predicted outcomes (Y)",
         "Planned operating inputs (X)",
-        "Traceability",
         "PRED-20261215-ABC123",
         "simulation-uuid",
     ]:
         assert expected in text
     assert text.index("Predicted outcomes (Y)") < text.index("Planned operating inputs (X)")
+    assert "Traceability and deterministic method" not in text
+    assert "Input SHA-256" not in text
+    assert "VizFlow AI" in text
+    assert "TimesFM" not in text
+    assert "Prophet" not in text
+    assert "Non-commercial, non-production" not in text
     assert all(round(float(page.mediabox.width)) == 595 for page in reader.pages)
 
 

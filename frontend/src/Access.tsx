@@ -1,8 +1,10 @@
 import React,{createContext,useContext,useEffect,useState} from 'react'
 import {BrandStrip} from './Branding'
+import {WorkspaceBadge,WorkspacePicker} from './Workspace'
 import './access.css'
 
-export type AccessUser={id:string;username:string;display_name:string;is_superadmin:boolean;is_active:boolean;must_change_password:boolean;directory_id:string|null;groups:string[];group_ids:string[];operations:string[];created_at:string;edited_at:string}
+export type ContextGrant={site:string;process:string|null;plant:string|null}
+export type AccessUser={id:string;username:string;display_name:string;is_superadmin:boolean;is_active:boolean;must_change_password:boolean;directory_id:string|null;groups:string[];group_ids:string[];operations:string[];created_at:string;edited_at:string;contexts?:ContextGrant[];workspaces?:string[]}
 type AuthState={user:AccessUser|null;refresh:()=>Promise<void>;logout:()=>Promise<void>}
 const Auth=createContext<AuthState>({user:null,refresh:async()=>{},logout:async()=>{}})
 export const useAuth=()=>useContext(Auth)
@@ -10,7 +12,7 @@ export const routeOperations:Record<string,string>={'#workbook':'workbook.view',
 export function useCan(){const {user}=useAuth();return (operation:string)=>!!user?.operations.includes(operation)}
 export function AccessLink(props:React.AnchorHTMLAttributes<HTMLAnchorElement>){const can=useCan();const operation=routeOperations[props.href||''];return operation&&!can(operation)?null:<a {...props}/>}
 export function PermissionButton({operation,...props}:React.ButtonHTMLAttributes<HTMLButtonElement>&{operation:string}){const can=useCan();return can(operation)?<button {...props}/>:null}
-export async function apiFetch(input:RequestInfo|URL,init?:RequestInit){const response=await window.fetch(input,init);if(response.status===401)window.dispatchEvent(new Event('session-expired'));return response}
+export async function apiFetch(input:RequestInfo|URL,init?:RequestInit){const headers=new Headers(init?.headers);const workspace=sessionStorage.getItem('vizflow-workspace')??localStorage.getItem('vizflow-workspace');if(workspace&&!headers.has('X-Workspace'))headers.set('X-Workspace',workspace);const response=await window.fetch(input,{...init,headers});if(response.status===401)window.dispatchEvent(new Event('session-expired'));return response}
 export async function jsonRequest(url:string,method='GET',body?:unknown){const response=await apiFetch('/api/v1'+url,{method,headers:{'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});const result=response.status===204?null:await response.json();if(!response.ok)throw new Error(typeof result?.detail==='string'?result.detail:'The request could not be completed. Check the entered values and your access.');return result}
 
 function PasswordForm({onSaved,onCancel}:{onSaved:()=>Promise<void>;onCancel?:()=>void}){
@@ -32,4 +34,6 @@ export function AuthProvider({children}:{children:React.ReactNode}){
  return <Auth.Provider value={value}>{children}</Auth.Provider>
 }
 
-export function AccountMenu(){const {user,logout,refresh}=useAuth();const [change,setChange]=useState(false);return <><details className="account-menu"><summary aria-label="Account menu"><span className="avatar">{user?.display_name.split(' ').map(n=>n[0]).slice(0,2).join('')}</span></summary><div><strong>{user?.display_name}</strong><small>{user?.username} · {user?.is_superadmin?'Superadmin':user?.groups.join(', ')||'Workbook access'}</small><button onClick={()=>setChange(true)}>Change password</button><button onClick={logout}>Sign out</button></div></details>{change&&<div className="access-backdrop"><section className="access-dialog" role="dialog" aria-modal="true" aria-label="Change password"><BrandStrip/><PasswordForm onCancel={()=>setChange(false)} onSaved={async()=>{await refresh();setChange(false)}}/></section></div>}</>}
+export function LogoutButton(){const {logout}=useAuth();const [busy,setBusy]=useState(false),[error,setError]=useState('');async function signOut(){setBusy(true);setError('');try{await logout()}catch{setError('Unable to log out. Please try again.');setBusy(false)}}return <div className="logout-control"><button type="button" className="logout-button" disabled={busy} onClick={signOut}><span aria-hidden="true">↪</span> {busy?'Logging out…':'Logout'}</button>{error&&<span role="alert">{error}</span>}</div>}
+
+export function AccountMenu(){const {user,logout,refresh}=useAuth();const [change,setChange]=useState(false);return <><LogoutButton/><details className="account-menu"><summary aria-label="Account menu"><span className="avatar">{user?.display_name.split(' ').map(n=>n[0]).slice(0,2).join('')}</span><WorkspaceBadge/></summary><div><strong>{user?.display_name}</strong><WorkspacePicker/><small>{user?.username} · {user?.is_superadmin?'Superadmin':user?.groups.join(', ')||'Workbook access'}</small><button onClick={()=>setChange(true)}>Change password</button><button onClick={logout}>Sign out</button></div></details>{change&&<div className="access-backdrop"><section className="access-dialog" role="dialog" aria-modal="true" aria-label="Change password"><BrandStrip/><PasswordForm onCancel={()=>setChange(false)} onSaved={async()=>{await refresh();setChange(false)}}/></section></div>}</>}

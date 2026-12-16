@@ -37,7 +37,7 @@ def scenario(plan=None, targets=None):
 
 def test_complete_two_day_journey_and_export():
     created = client.post("/api/v1/scenarios", headers=HEADERS, json=scenario())
-    assert created.status_code == 201
+    assert created.status_code == 201, created.text
     body = created.json()
     assert body["completion"] == {"complete": 4, "required": 4}
     revision_id = body["revision_id"]
@@ -485,6 +485,7 @@ def test_historical_dataset_is_scenario_linked_and_gets_business_id(monkeypatch)
         fail = True
         def forecast(self, y, c, horizon, settings):
             self.calls += 1
+            self.settings = settings
             if self.fail:
                 raise ProviderError("Model unavailable")
             assert y.shape == (1, 2) and c.shape == (1, 4)
@@ -508,10 +509,19 @@ def test_historical_dataset_is_scenario_linked_and_gets_business_id(monkeypatch)
     assert predicted.json()["values"][0][ids["production_mt"]] == {"min": 1., "median": 5., "max": 9.}
     assert client.get(prediction_url).json()["id"] == predicted.json()["id"]
     assert client.post(prediction_url, headers={"Idempotency-Key": "prediction-request-1"}).json()["id"] == predicted.json()["id"]
-    repeated = client.post(prediction_url + 's', headers={"Idempotency-Key": "prediction-request-2"})
+    parameters = {"max_context_length":90,"use_znorm":True,"use_symmetric_averaging":True,"make_positive":True,"padding_mode":"edge"}
+    repeated = client.post(prediction_url + 's', headers={"Idempotency-Key": "prediction-request-2"}, json={"parameters":parameters})
     assert repeated.status_code == 200
     assert repeated.json()["id"] != predicted.json()["id"]
     assert repeated.json()["prediction_code"] != predicted.json()["prediction_code"]
+    assert provider.settings == parameters
+    assert repeated.json()['manifest']['parameters'] == parameters
+    assert predicted.json()['manifest']['parameters']['max_context_length'] == 15360
+    assert client.get(prediction_url + 's/' + repeated.json()['id']).json()['manifest']['parameters'] == parameters
+    assert client.post(prediction_url + 's', headers={"Idempotency-Key": "prediction-request-2"}, json={"parameters":parameters}).json()['id'] == repeated.json()['id']
+    assert client.post(prediction_url + 's', headers={"Idempotency-Key": "prediction-request-2"}).status_code == 409
+    assert client.post(prediction_url + 's', json={"parameters":{"max_context_length":1}}).status_code == 422
+    assert client.post(prediction_url + 's', json={"parameters":{"temperature":0.5}}).status_code == 422
     history = client.get(prediction_url + 's').json()['items']
     assert [item['id'] for item in history] == [repeated.json()['id'], predicted.json()['id']]
     assert 'values' not in history[0]

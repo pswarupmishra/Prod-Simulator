@@ -2,12 +2,12 @@ from logging.config import fileConfig
 
 from alembic import context
 
-from vizflow.config import get_settings
+from vizflow.database_settings import primary_database_url
 from vizflow.db import Base
 from vizflow import models  # noqa: F401
 
 config = context.config
-config.set_main_option("sqlalchemy.url", get_settings().database_url)
+config.set_main_option("sqlalchemy.url", primary_database_url().replace('%', '%%'))
 if config.config_file_name: fileConfig(config.config_file_name)
 target_metadata = Base.metadata
 

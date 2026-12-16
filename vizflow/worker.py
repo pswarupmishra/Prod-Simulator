@@ -56,8 +56,9 @@ def claim():
 def provider(name):
     if name == "deterministic":
         return DeterministicProvider()
-    if name == "timesfm3_mlx":
-        return TimesFM3MlxProvider()
+    if name in {"timesfm3_mlx", "timesfm3_auto", "timesfm3_torch", "vizflow_ai"}:
+        from .forecasting.runtime import create_provider
+        return create_provider()
     raise ValueError(f"unknown provider {name}")
 
 

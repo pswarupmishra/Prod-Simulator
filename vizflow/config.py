@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     vizflow_worker_poll_seconds: float = 1.0
     vizflow_max_retries: int = 2
     timesfm_checkpoint: str | None = None
+    vizflow_model_checkpoint: str | None = None
+    vizflow_model_allow_download: bool = False
+    vizflow_ai_backend: str = 'auto'
+    vizflow_ai_device: str = 'auto'
 
 
 @lru_cache

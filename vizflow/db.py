@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from fastapi import Header
+from fastapi import Header, Request
 from sqlalchemy import create_engine, event, inspect
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
@@ -19,7 +19,7 @@ def _engine(url: str):
             path = ROOT / path
         path.parent.mkdir(parents=True, exist_ok=True)
         url = f"sqlite:///{path}"
-    engine = create_engine(url, connect_args={"timeout": 10} if url.startswith("sqlite") else {})
+    engine = create_engine(url, pool_pre_ping=True, connect_args={"timeout": 10} if url.startswith("sqlite") else {})
     if url.startswith("sqlite"):
 
         @event.listens_for(engine, "connect")
@@ -33,7 +33,9 @@ def _engine(url: str):
     return engine
 
 
-engine = _engine(get_settings().database_url)
+from .database_settings import primary_database_url
+
+engine = _engine(primary_database_url())
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
 demo_engine = _engine(get_settings().demo_database_url)
 DemoSessionLocal = sessionmaker(demo_engine, expire_on_commit=False)
@@ -42,6 +44,21 @@ DemoSessionLocal = sessionmaker(demo_engine, expire_on_commit=False)
 def ensure_demo_schema_compatibility():
     """Apply small SQLite-only compatibility upgrades without resetting demo data."""
     from .prediction_schema import upgrade_prediction_history
+    from .workspace_schema import upgrade_scopes, upgrade_kpi_codes
+    with demo_engine.connect() as connection:
+        old_codes = any(c['name']=='uq_kpi_set' and 'library_scope_id' not in c['column_names'] for c in inspect(connection).get_unique_constraints('kpi_definitions'))
+        if 'workspace' not in {c['name'] for c in inspect(connection).get_columns('kpi_library_scopes')} or old_codes:
+            connection.exec_driver_sql('PRAGMA foreign_keys=OFF')
+            connection.commit()
+            try:
+                with connection.begin():
+                    upgrade_scopes(connection)
+                    upgrade_kpi_codes(connection)
+            finally:
+                connection.exec_driver_sql('PRAGMA foreign_keys=ON')
+                connection.commit()
+            if connection.exec_driver_sql('PRAGMA foreign_key_check').fetchall():
+                raise RuntimeError('Demo workspace migration failed foreign-key verification')
     with demo_engine.begin() as connection:
         upgrade_prediction_history(connection)
     inspector = inspect(demo_engine)
@@ -113,10 +130,22 @@ def ensure_demo_schema_compatibility():
         connection.close()
 
 
-def get_db(x_data_mode: str = Header(default="primary")):
+def get_db(request: Request, x_data_mode: str = Header(default="primary")):
     session_factory = DemoSessionLocal if x_data_mode == "demo" else SessionLocal
     if x_data_mode == "demo":
         Base.metadata.create_all(demo_engine)
         ensure_demo_schema_compatibility()
     with session_factory() as session:
+        from .identity import ready_identity
+        from .context_access import restrict_session
+        user = ready_identity(request)
+        metadata = request.url.path == '/api/v1/kpi-config' and request.method == 'GET'
+        assigned = user['workspaces']
+        workspace = request.headers.get('X-Workspace') or ('Production' if user['is_superadmin'] else (assigned[0] if assigned else None))
+        if not metadata and not user['is_superadmin'] and workspace not in assigned:
+            from fastapi import HTTPException
+            raise HTTPException(403, 'Workspace access is not assigned.')
+        session.info['workspace'] = None if metadata else workspace
+        restrict_session(session, None if user['is_superadmin'] else user['contexts'],
+                         None if user['is_superadmin'] else assigned, None if metadata else workspace)
         yield session

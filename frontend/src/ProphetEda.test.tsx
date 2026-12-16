@@ -7,6 +7,8 @@ const Chart=({label}:{label:string})=><div>{label}</div>
 afterEach(()=>{cleanup();vi.unstubAllGlobals();localStorage.clear()})
 it('requires a saved dataset',()=>{
  render(<ProphetEda kpi={kpi} Chart={Chart}/> )
+ expect(screen.getByRole('heading',{name:'VizFlow AI · Trend & seasonality'})).toBeTruthy()
+ expect(screen.queryByText(/Prophet/)).toBeNull()
  expect((screen.getByRole('button') as HTMLButtonElement).disabled).toBe(true)
 })
 it('requests analysis from the selected database and shows unsupported cycles',async()=>{

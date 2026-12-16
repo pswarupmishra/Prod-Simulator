@@ -1,0 +1,12 @@
+# Requires NVIDIA Container Toolkit (or WSL2 GPU support) and compatible drivers.
+services:
+  api:
+    build:
+      args:
+        TORCH_INDEX_URL: https://download.pytorch.org/whl/cu128
+    gpus: all
+  worker:
+    build:
+      args:
+        TORCH_INDEX_URL: https://download.pytorch.org/whl/cu128
+    gpus: all

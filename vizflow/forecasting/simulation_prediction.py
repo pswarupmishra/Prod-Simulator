@@ -10,6 +10,7 @@ from threading import Lock
 import numpy as np
 
 from .base import ProviderError
+from .model_parameters import ModelParameters
 
 inference_lock = Lock()
 
@@ -30,7 +31,8 @@ def next_dates(last: date, interval: str, count: int):
     return result
 
 
-def predict_saved_run(provider, dataset, run, mapping):
+def predict_saved_run(provider, dataset, run, mapping, parameters=None):
+    parameters = ModelParameters.model_validate(parameters or {}).model_dump()
     x_ids, y_ids = mapping.x_kpi_ids, mapping.y_kpi_ids
     history = sorted(dataset.values, key=lambda row: row["date"])
     future = run.values
@@ -38,7 +40,7 @@ def predict_saved_run(provider, dataset, run, mapping):
         raise ValueError("The saved KPI mapping must contain distinct X predictors and Y targets.")
     if len(history) < 2 or len(history) > 16000 or not 1 <= len(future) <= 1000:
         raise ValueError(
-            "TimesFM requires 2–16,000 historical periods and 1–1,000 simulation periods."
+            "VizFlow AI requires 2–16,000 historical periods and 1–1,000 simulation periods."
         )
     dates = [row["date"] for row in history]
     if len(set(dates)) != len(dates):
@@ -76,7 +78,7 @@ def predict_saved_run(provider, dataset, run, mapping):
 
     y = matrix(history, y_ids)
     c = matrix(history + future, x_ids)
-    output = provider.forecast(y, c, len(future), {})
+    output = provider.forecast(y, c, len(future), parameters)
     quantiles = output.quantiles
     if quantiles is None or quantiles.shape != (len(y_ids), len(future), 9):
         raise ProviderError("TimesFM did not return the expected target quantiles")
@@ -98,12 +100,14 @@ def predict_saved_run(provider, dataset, run, mapping):
     ]
     digest = hashlib.sha256(
         json.dumps(
-            {"history": history, "inputs": future, "x": x_ids, "y": y_ids}, sort_keys=True
+            {"history": history, "inputs": future, "x": x_ids, "y": y_ids, "parameters": parameters}, sort_keys=True
         ).encode()
     ).hexdigest()
     return values, {
         **provider.manifest(),
         "model": "TimesFM 3.0",
+        "parameters": parameters,
+        "effective_context_periods": min(len(history), parameters['max_context_length']),
         "input_sha256": digest,
         "mapping_version_id": mapping.id,
         "historical_dataset_id": dataset.id,

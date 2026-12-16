@@ -1,12 +1,12 @@
 import importlib.metadata
 import platform
 from functools import lru_cache
-from pathlib import Path
 
 import numpy as np
 
 from ..config import get_settings
 from .base import ForecastOutput, Provider, ProviderError
+from .model_parameters import ModelParameters
 
 
 class TimesFM3MlxProvider(Provider):
@@ -14,7 +14,9 @@ class TimesFM3MlxProvider(Provider):
     _forecaster = None
 
     def __init__(self):
-        self.checkpoint = get_settings().timesfm_checkpoint
+        self.checkpoint = (
+            get_settings().vizflow_model_checkpoint or get_settings().timesfm_checkpoint
+        )
 
     def capabilities(self) -> dict:
         return {
@@ -41,21 +43,9 @@ class TimesFM3MlxProvider(Provider):
     def _load(self):
         if self._forecaster is not None:
             return self._forecaster
-        if not self.checkpoint:
-            try:
-                from huggingface_hub import snapshot_download
+        from .runtime import resolve_checkpoint
 
-                self.checkpoint = snapshot_download(
-                    "google/timesfm-3.0-pytorch",
-                    revision="297aa8f81ab7e152fa70c00de64e2da596d50572",
-                    local_files_only=True,
-                )
-            except Exception as exc:
-                raise ProviderError(
-                    "Configure TIMESFM_CHECKPOINT with a downloaded TimesFM 3 checkpoint. No automatic download or fallback is used."
-                ) from exc
-        if not Path(self.checkpoint).exists():
-            raise ProviderError("The configured TimesFM checkpoint does not exist locally.")
+        self.checkpoint = resolve_checkpoint(self.checkpoint)
         try:
             from timesfm3.mlx.timesfm3_forecaster import ModelConfig, TimesFM3Forecaster
 
@@ -81,11 +71,16 @@ class TimesFM3MlxProvider(Provider):
         self, y: np.ndarray, c: np.ndarray, horizon: int, settings: dict
     ) -> ForecastOutput:
         self.validate(y, c, horizon)
-        out = self._load().predict(
-            y.astype(np.float32),
+        parameters = ModelParameters.model_validate(settings or {}).model_dump()
+        forecaster = self._load()
+        context = min(y.shape[1], parameters["max_context_length"])
+        out = forecaster.predict(
+            y[:, -context:].astype(np.float32),
             horizon=horizon,
-            past_future_covariates=c.astype(np.float32),
+            past_future_covariates=c[:, -(context + horizon) :].astype(np.float32),
             return_quantiles=True,
+            sort_quantiles=True,
+            **{key: value for key, value in parameters.items() if key != "max_context_length"},
         )
         point = np.asarray(out.forecast)
         quantiles = np.asarray(out.quantiles)
@@ -114,4 +109,6 @@ class TimesFM3MlxProvider(Provider):
 @lru_cache(maxsize=1)
 def simulation_timesfm_provider():
     """Keep one local model loaded; the prediction service serializes inference."""
-    return TimesFM3MlxProvider()
+    from .runtime import create_provider
+
+    return create_provider()

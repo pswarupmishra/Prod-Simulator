@@ -1,8 +1,10 @@
 import {Breadcrumbs} from './Breadcrumbs'
+import {DatabaseSettings} from './DatabaseSettings'
+import {WorkspaceContext,WorkspacePicker} from './Workspace'
 import {SimulationRunDataPanel} from './SimulationRunData'
 import React from 'react'
 import {BrandStrip} from './Branding'
-import {AuthProvider,AccountMenu,AccessLink,PermissionButton,useCan,apiFetch as fetch} from './Access'
+import {AuthProvider,AccountMenu,AccessLink,PermissionButton,useCan,useAuth,apiFetch as fetch} from './Access'
 import {UserManagement} from './UserManagement'
 import ReactDOM from 'react-dom/client'
 import './styles.css'
@@ -26,8 +28,8 @@ type KPI = {id:string;code:string;name:string;category:string;data_type:string;u
 type LibraryResponse = {items:KPI[];total:number;filters:{categories:string[];data_types:string[]}}
 type Option = {id:string;value:string;label:string}
 type SimulationVariables = {version:number;max_x:number;max_y:number;created_at:string|null;edited_at:string|null}
-type Config = {category:Option[];data_type:Option[];unit:Option[];site:Option[];process:Option[];plant:Option[];simulation_variables:SimulationVariables}
-type ConfigKind = 'category'|'data_type'|'unit'|'site'|'process'|'plant'
+type Config = {workspace:Option[];category:Option[];data_type:Option[];unit:Option[];site:Option[];process:Option[];plant:Option[];simulation_variables:SimulationVariables;allowed_contexts?:{workspace:string;site:string;process:string;plant:string}[]}
+type ConfigKind = 'workspace'|'category'|'data_type'|'unit'|'site'|'process'|'plant'
 type SavedMap = {id:string;map_id:string;version:number;name:string;description:string;x_kpis:KPI[];y_kpis:KPI[];created_by:string;created_at:string;edited_at:string}
 type Scenario = {id:string;name:string;site:string;process:string;plant:string;horizon_days:number;targets:string[];created_at:string}
 type ScenarioDefinition = {id:string;scenario_id:string;name:string;description:string;version:number;created_by:string;created_at:string;edited_at:string;mapping:SavedMap;latest_mapping_version:number|null;inconsistent:boolean}
@@ -40,7 +42,7 @@ type DataMode = 'primary'|'demo'
 type DemoStatus = {database:string;path:string;kpis:number;mappings:number;scenarios:number;observations:number}
 const initialDataMode=(localStorage.getItem('vizflow-data-mode')==='demo'?'demo':'primary') as DataMode
 const headers:Record<string,string>={'Content-Type':'application/json','X-Data-Mode':initialDataMode}
-const emptyConfig:Config={category:[],data_type:[],unit:[],site:[],process:[],plant:[],simulation_variables:{version:1,max_x:10,max_y:10,created_at:null,edited_at:null}}
+const emptyConfig:Config={workspace:[],category:[],data_type:[],unit:[],site:[],process:[],plant:[],simulation_variables:{version:1,max_x:10,max_y:10,created_at:null,edited_at:null}}
 const blank:Draft={name:'',code:'',category:'',data_type:'',unit:'',min_value:'',max_value:'',average_value:''}
 const display=(value:number|null,unit:string)=>value==null?'—':`${value.toLocaleString()}${unit?` ${unit}`:''}`
 const isoDate=(date:Date)=>date.toISOString().slice(0,10)
@@ -119,10 +121,10 @@ function Navigation({page}:{page:string}){
 <span>ADMIN</span>
 <div className={`nav-parent ${page==='admin'||page==='demo-setup'?'expanded':''}`}>
 <AccessLink className={page==='admin'?'active':''} href="#admin-settings"><span>⚙</span>Admin settings</AccessLink>
-<AccessLink className={page==='user-management'?'active':''} href="#user-management"><span>♙</span>User Management</AccessLink>
 <div className="nav-submenu">
 <AccessLink className={page==='demo-setup'?'active':''} href="#demo-setup"><span>└</span>Demo setup</AccessLink>
 </div></div>
+<AccessLink className={page==='user-management'?'active':''} href="#user-management"><span>♙</span>User Management</AccessLink>
 </div>
 <div className="workspace">
 <small>Developed by</small>
@@ -151,7 +153,7 @@ function LegacyScenarioCreationPage({config,site,process,plant,setSite,setProces
 <span>LIBRARY CONTEXT</span>
 <strong>{site} · {process} · {plant}</strong>
 </div>
-<label>Site<select value={site} onChange={e=>setSite(e.target.value)}>{config.site.map(item=>
+<WorkspacePicker/><label>Site<select value={site} onChange={e=>setSite(e.target.value)}>{config.site.map(item=>
 <option key={item.id} value={item.value}>{item.label}</option>)}</select>
 </label>
 <label>Process<select value={process} onChange={e=>setProcess(e.target.value)}>{config.process.map(item=>
@@ -238,7 +240,7 @@ function ScenarioCreationPage({config,site,process,plant,setSite,setProcess,setP
 <span>LIBRARY CONTEXT</span>
 <strong>{site} · {process} · {plant}</strong>
 </div>
-<label>Site<select value={site} onChange={e=>setSite(e.target.value)}>{config.site.map(item=>
+<WorkspacePicker/><label>Site<select value={site} onChange={e=>setSite(e.target.value)}>{config.site.map(item=>
 <option key={item.id} value={item.value}>{item.label}</option>)}</select>
 </label>
 <label>Process<select value={process} onChange={e=>setProcess(e.target.value)}>{config.process.map(item=>
@@ -321,7 +323,7 @@ function ScenarioCreationPage({config,site,process,plant,setSite,setProcess,setP
 function ConfigPage({config,reload}:{config:Config;reload:()=>Promise<void>}){
   const [adding,setAdding]=React.useState<ConfigKind|null>(null),[value,setValue]=React.useState(''),[label,setLabel]=React.useState(''),[error,setError]=React.useState(''),[simulationSaved,setSimulationSaved]=React.useState(''),[maxX,setMaxX]=React.useState(config.simulation_variables.max_x),[maxY,setMaxY]=React.useState(config.simulation_variables.max_y)
   React.useEffect(()=>{setMaxX(config.simulation_variables.max_x);setMaxY(config.simulation_variables.max_y)},[config.simulation_variables])
-  const meta:Record<ConfigKind,{title:string;description:string;placeholder:string}>={category:{title:'Categories',description:'Group KPIs for browsing and reporting.',placeholder:'e.g. Safety'},data_type:{title:'Data types',description:'Control how KPI values are interpreted.',placeholder:'e.g. Boolean'},unit:{title:'Units',description:'Standardize measurement units.',placeholder:'e.g. kg/t'},site:{title:'Sites',description:'Manufacturing locations and complexes.',placeholder:'e.g. Dolvi'},process:{title:'Processes',description:'Production processes available at a site.',placeholder:'e.g. Cold Rolling'},plant:{title:'Plants',description:'Individual plants or operating units.',placeholder:'e.g. SMS1'}}
+  const meta:Record<ConfigKind,{title:string;description:string;placeholder:string}>={workspace:{title:'Workspaces',description:'Separate operational data and user access by business function.',placeholder:'e.g. Quality'},category:{title:'Categories',description:'Group KPIs for browsing and reporting.',placeholder:'e.g. Safety'},data_type:{title:'Data types',description:'Control how KPI values are interpreted.',placeholder:'e.g. Boolean'},unit:{title:'Units',description:'Standardize measurement units.',placeholder:'e.g. kg/t'},site:{title:'Sites',description:'Manufacturing locations and complexes.',placeholder:'e.g. Dolvi'},process:{title:'Processes',description:'Production processes available at a site.',placeholder:'e.g. Cold Rolling'},plant:{title:'Plants',description:'Individual plants or operating units.',placeholder:'e.g. SMS1'}}
   async function add(kind:ConfigKind){setError('');const normalized=kind==='data_type'?(label||value).toLowerCase().replace(/\s+/g,'_'):value;const response=await fetch('/api/v1/kpi-config',{method:'POST',headers,body:JSON.stringify({kind,value:normalized,label:value})});if(!response.ok){setError('That option already exists.');return}setAdding(null);setValue('');setLabel('');await reload()}
   async function remove(option:Option){setError('');const response=await fetch(`/api/v1/kpi-config/${option.id}`,{method:'DELETE',headers});if(response.status===409){setError(`“${option.label}” is used by a KPI and cannot be removed.`);return}await reload()}
   async function saveSimulationVariables(){setError('');setSimulationSaved('');const response=await fetch('/api/v1/simulation-variables',{method:'PUT',headers,body:JSON.stringify({max_x:maxX,max_y:maxY})});const body=await response.json();if(!response.ok){setError(body.detail?.code==='no_simulation_variable_changes'?'Change at least one limit before saving.':'Unable to save simulation variable limits.');return}await reload();setSimulationSaved(`Version ${body.version} is now active.`)}
@@ -361,7 +363,7 @@ function ConfigPage({config,reload}:{config:Config;reload:()=>Promise<void>}){
 <h2>KPI configuration</h2>
 <p>Values available when people create or edit KPIs.</p>{cards(['category','data_type','unit'])}</section>
 <section className="settings-section">
-<h2>Site configuration</h2>
+<h2>Workspace configuration</h2><p>Workspaces are part of library context and user access. Existing libraries belong to Production.</p>{cards(['workspace'])}</section><section className="settings-section"><h2>Site configuration</h2>
 <p>Each KPI Library is mapped to one unique combination of site, process, and plant.</p>{cards(['site','process','plant'])}</section>
 <section className="settings-section simulation-settings">
 <h2>Simulation Variables</h2>
@@ -382,7 +384,7 @@ function ScopePicker({config,site,process,plant,setSite,setProcess,setPlant}:{co
 <span>LIBRARY CONTEXT</span>
 <strong>{site||'Site'} · {process||'Process'} · {plant||'Plant'}</strong>
 </div>
-<label>Site<select value={site} onChange={e=>setSite(e.target.value)}>{config.site.map(item=>
+<WorkspacePicker/><label>Site<select value={site} onChange={e=>setSite(e.target.value)}>{config.site.map(item=>
 <option key={item.id} value={item.value}>{item.label}</option>)}</select>
 </label>
 <label>Process<select value={process} onChange={e=>setProcess(e.target.value)}>{config.process.map(item=>
@@ -550,7 +552,7 @@ function MappingPage({config,site,process,plant,setSite,setProcess,setPlant}:{co
 <span>LIBRARY CONTEXT</span>
 <strong>{site} · {process} · {plant}</strong>
 </div>
-<label>Site<select value={site} onChange={e=>setSite(e.target.value)}>{config.site.map(item=>
+<WorkspacePicker/><label>Site<select value={site} onChange={e=>setSite(e.target.value)}>{config.site.map(item=>
 <option key={item.id} value={item.value}>{item.label}</option>)}</select>
 </label>
 <label>Process<select value={process} onChange={e=>setProcess(e.target.value)}>{config.process.map(item=>
@@ -690,7 +692,7 @@ function DataCreationPage({config,site,process,plant,setSite,setProcess,setPlant
 <header><div><h1>Data Creation</h1><p className="subtitle">Create and prepare planning data for simulation scenarios.</p></div></header>
 <section className="scenario-context">
 <div><span>LIBRARY CONTEXT</span><strong>{site||'Site'} · {process||'Process'} · {plant||'Plant'}</strong></div>
-<label>Site<select value={site} onChange={e=>setSite(e.target.value)}>{config.site.map(item=><option key={item.id} value={item.value}>{item.label}</option>)}</select></label>
+<WorkspacePicker/><label>Site<select value={site} onChange={e=>setSite(e.target.value)}>{config.site.map(item=><option key={item.id} value={item.value}>{item.label}</option>)}</select></label>
 <label>Process<select value={process} onChange={e=>setProcess(e.target.value)}>{config.process.map(item=><option key={item.id} value={item.value}>{item.label}</option>)}</select></label>
 <label>Plant<select value={plant} onChange={e=>setPlant(e.target.value)}>{config.plant.map(item=><option key={item.id} value={item.value}>{item.label}</option>)}</select></label>
 </section>
@@ -727,6 +729,7 @@ function AdminSettingsPage({dataMode,onModeChange}:{dataMode:DataMode;onModeChan
   return <main id="admin-settings">
 <Breadcrumbs/>
 <header><div><h1>Admin settings</h1><p className="subtitle">Manage project-level administration and access controls.</p></div></header>
+<DatabaseSettings/>
 <section className="database-selector"><div><span>ACTIVE DATA SOURCE</span><h2>Database mode</h2><p>Switch the entire workspace between the primary application database and the isolated demo SQLite database.</p></div><div className="mode-switch" role="group" aria-label="Database mode"><button className={dataMode==='primary'?'active':''} onClick={()=>onModeChange('primary')}><strong>Primary</strong><small>SQLite now, PostgreSQL after migration</small></button><button className={dataMode==='demo'?'active':''} onClick={()=>onModeChange('demo')}><strong>Demo</strong><small>Dedicated SQLite · always isolated</small></button></div></section>
 <section className="admin-note"><span>ⓘ</span><p>Demo mode always uses <strong>data/vizflow-demo.db</strong>. It will remain on SQLite when the primary database moves to PostgreSQL.</p></section>
 </main>
@@ -780,7 +783,7 @@ function SimulationCreationPage({config,site,process,plant,setSite,setProcess,se
 <header><div><h1>Simulations Creation</h1><p className="subtitle">Build simulation groups and assign one dataset to every simulation.</p></div><PermissionButton operation="simulation.manage" className="primary" onClick={()=>setShowForm(value=>!value)}>{showForm?'Cancel':'Create simulation group'}</PermissionButton></header>
 <section className="scenario-context">
 <div><span>LIBRARY CONTEXT</span><strong>{site||'Site'} · {process||'Process'} · {plant||'Plant'}</strong></div>
-<label>Site<select value={site} onChange={event=>setSite(event.target.value)}>{config.site.map(item=><option key={item.id} value={item.value}>{item.label}</option>)}</select></label>
+<WorkspacePicker/><label>Site<select value={site} onChange={event=>setSite(event.target.value)}>{config.site.map(item=><option key={item.id} value={item.value}>{item.label}</option>)}</select></label>
 <label>Process<select value={process} onChange={event=>setProcess(event.target.value)}>{config.process.map(item=><option key={item.id} value={item.value}>{item.label}</option>)}</select></label>
 <label>Plant<select value={plant} onChange={event=>setPlant(event.target.value)}>{config.plant.map(item=><option key={item.id} value={item.value}>{item.label}</option>)}</select></label>
 </section>
@@ -822,11 +825,11 @@ function DemoSetupPage(){
 </main>
 }
 
-function App(){const can=useCan();const route=()=>location.hash==='#user-management'?'user-management':location.hash==='#user-guide'?'user-guide':location.hash==='#simulation-list'?'simulation-list':location.hash==='#workbook'?'workbook':location.hash==='#data'?'data':location.hash==='#mapping'?'mapping':location.hash==='#scenario-creation'?'scenario':location.hash==='#data-creation'?'data-creation':location.hash==='#simulation-creation'?'simulation-creation':location.hash==='#admin-settings'?'admin':location.hash==='#demo-setup'?'demo-setup':location.hash==='#library'?'library':'workbook';const [page,setPage]=React.useState(route()),[config,setConfig]=React.useState<Config>(emptyConfig),[site,setSite]=React.useState(''),[process,setProcess]=React.useState(''),[plant,setPlant]=React.useState(''),[dataMode,setDataMode]=React.useState<DataMode>(initialDataMode);React.useEffect(()=>{const changed=()=>setPage(route());addEventListener('hashchange',changed);return()=>removeEventListener('hashchange',changed)},[]);const loadConfig=React.useCallback(async()=>{const response=await fetch('/api/v1/kpi-config',{headers});if(response.ok)setConfig(await response.json())},[dataMode]);React.useEffect(()=>{loadConfig()},[loadConfig]);React.useEffect(()=>{if(!site&&config.site[0])setSite(config.site.find(item=>item.value==='VJNR')?.value||config.site[0].value);if(!process&&config.process[0])setProcess(config.process.find(item=>item.value==='Hot Rolling')?.value||config.process[0].value);if(!plant&&config.plant[0])setPlant(config.plant.find(item=>item.value==='HSM-2')?.value||config.plant[0].value)},[config,site,process,plant]);function changeDataMode(mode:DataMode){headers['X-Data-Mode']=mode;localStorage.setItem('vizflow-data-mode',mode);setSite('');setProcess('');setPlant('');setDataMode(mode)}let content:React.ReactNode;if(page==='user-management')content=<UserManagement/>;else if(page==='user-guide')content=<UserGuide/>;else if(page==='simulation-list')content=<SimulationListPage/>;else if(page==='workbook')content=<WorkbookPage/>;else if(page==='data')content=<ConfigPage config={config} reload={loadConfig}/>;else if(page==='mapping')content=<MappingPage config={config} site={site} process={process} plant={plant} setSite={setSite} setProcess={setProcess} setPlant={setPlant}/>;else if(page==='scenario')content=<ScenarioCreationPage config={config} site={site} process={process} plant={plant} setSite={setSite} setProcess={setProcess} setPlant={setPlant}/>;else if(page==='data-creation')content=<DataCreationPage config={config} site={site} process={process} plant={plant} setSite={setSite} setProcess={setProcess} setPlant={setPlant}/>;else if(page==='simulation-creation')content=<SimulationCreationPage config={config} site={site} process={process} plant={plant} setSite={setSite} setProcess={setProcess} setPlant={setPlant}/>;else if(page==='admin')content=<AdminSettingsPage dataMode={dataMode} onModeChange={changeDataMode}/>;else if(page==='demo-setup')content=<DemoSetupPage/>;else content=<>
+function App(){const can=useCan();const {user:identity}=useAuth();const contextVersion=JSON.stringify([identity?.contexts,identity?.workspaces]);const route=()=>location.hash==='#user-management'?'user-management':location.hash==='#user-guide'?'user-guide':location.hash==='#simulation-list'?'simulation-list':location.hash==='#workbook'?'workbook':location.hash==='#data'?'data':location.hash==='#mapping'?'mapping':location.hash==='#scenario-creation'?'scenario':location.hash==='#data-creation'?'data-creation':location.hash==='#simulation-creation'?'simulation-creation':location.hash==='#admin-settings'?'admin':location.hash==='#demo-setup'?'demo-setup':location.hash==='#library'?'library':'workbook';const [page,setPage]=React.useState(route()),[allConfig,setConfig]=React.useState<Config>(emptyConfig),[workspace,setWorkspace]=React.useState(sessionStorage.getItem('vizflow-workspace')??localStorage.getItem('vizflow-workspace')??''),[site,setSite]=React.useState(''),[process,setProcess]=React.useState(''),[plant,setPlant]=React.useState(''),[dataMode,setDataMode]=React.useState<DataMode>(initialDataMode);const permitted=allConfig.allowed_contexts?.filter(c=>c.workspace===workspace);const config:Config={...allConfig,allowed_contexts:permitted,site:permitted?allConfig.site.filter(o=>permitted.some(c=>c.site===o.value)):allConfig.site,process:permitted?allConfig.process.filter(o=>permitted.some(c=>c.site===site&&c.process===o.value)):allConfig.process,plant:permitted?allConfig.plant.filter(o=>permitted.some(c=>c.site===site&&c.process===process&&c.plant===o.value)):allConfig.plant};React.useEffect(()=>{if(!allConfig.workspace.some(o=>o.value===workspace)){const first=allConfig.workspace.find(o=>o.value==='Production')?.value||allConfig.workspace[0]?.value||'';localStorage.setItem('vizflow-workspace',first);sessionStorage.setItem('vizflow-workspace',first);setWorkspace(first)}},[allConfig,workspace]);React.useEffect(()=>{sessionStorage.setItem('vizflow-workspace',workspace)},[workspace]);React.useEffect(()=>{if(permitted){const chosen=permitted.find(c=>c.site===site&&c.process===process&&c.plant===plant)||permitted.find(c=>c.site===site&&c.process===process)||permitted.find(c=>c.site===site)||permitted[0];setSite(chosen?.site||'');setProcess(chosen?.process||'');setPlant(chosen?.plant||'')}},[allConfig,workspace,site,process,plant]);React.useEffect(()=>{const changed=()=>setPage(route());addEventListener('hashchange',changed);return()=>removeEventListener('hashchange',changed)},[]);const loadConfig=React.useCallback(async()=>{const response=await fetch('/api/v1/kpi-config',{headers});if(response.ok)setConfig(await response.json())},[dataMode,contextVersion]);React.useEffect(()=>{loadConfig()},[loadConfig]);React.useEffect(()=>{if(!site&&config.site[0])setSite(config.site.find(item=>item.value==='VJNR')?.value||config.site[0].value);if(!process&&config.process[0])setProcess(config.process.find(item=>item.value==='Hot Rolling')?.value||config.process[0].value);if(!plant&&config.plant[0])setPlant(config.plant.find(item=>item.value==='HSM-2')?.value||config.plant[0].value)},[config,site,process,plant]);function changeWorkspace(value:string){localStorage.setItem('vizflow-workspace',value);sessionStorage.setItem('vizflow-workspace',value);setWorkspace(value);setSite('');setProcess('');setPlant('')}function changeDataMode(mode:DataMode){headers['X-Data-Mode']=mode;localStorage.setItem('vizflow-data-mode',mode);setSite('');setProcess('');setPlant('');setDataMode(mode)}let content:React.ReactNode;if(page==='user-management')content=<UserManagement/>;else if(page==='user-guide')content=<UserGuide/>;else if(page==='simulation-list')content=<SimulationListPage/>;else if(page==='workbook')content=<WorkbookPage/>;else if(page==='data')content=<ConfigPage config={allConfig} reload={loadConfig}/>;else if(page==='mapping')content=<MappingPage config={config} site={site} process={process} plant={plant} setSite={setSite} setProcess={setProcess} setPlant={setPlant}/>;else if(page==='scenario')content=<ScenarioCreationPage config={config} site={site} process={process} plant={plant} setSite={setSite} setProcess={setProcess} setPlant={setPlant}/>;else if(page==='data-creation')content=<DataCreationPage config={config} site={site} process={process} plant={plant} setSite={setSite} setProcess={setProcess} setPlant={setPlant}/>;else if(page==='simulation-creation')content=<SimulationCreationPage config={config} site={site} process={process} plant={plant} setSite={setSite} setProcess={setProcess} setPlant={setPlant}/>;else if(page==='admin')content=<AdminSettingsPage dataMode={dataMode} onModeChange={changeDataMode}/>;else if(page==='demo-setup')content=<DemoSetupPage/>;else content=<>
 <ScopePicker config={config} site={site} process={process} plant={plant} setSite={setSite} setProcess={setProcess} setPlant={setPlant}/>
 <LibraryPage config={config} site={site} process={process} plant={plant}/>
-</>;const required:Record<string,string>={workbook:'workbook.view','user-guide':'guide.view',data:'configuration.view',library:'library.view',mapping:'mapping.view',scenario:'scenario.view','data-creation':'dataset.view','simulation-creation':'simulation.view','simulation-list':'simulation.view',admin:'admin.settings','demo-setup':'demo.manage','user-management':'users.manage'};if(!can(required[page]||'workbook.view'))content=<main><section className="access-denied"><h1>Access not assigned</h1><p>Ask your administrator to add the required operation to one of your groups.</p><a href="#workbook">Return to Workbook</a></section></main>;return <div className={`app-shell ${page==='library'?'has-scope':''}`}>
-<Navigation page={page}/>{content}</div>}
+</>;if(config.allowed_contexts?.length===0&&['library','mapping','scenario','data-creation','simulation-creation'].includes(page))content=<main><Breadcrumbs/><section className="access-denied"><h1>No library context available</h1><p>Ask your administrator to assign site, process or plant access in User Management. If access is already assigned, a library must first exist for that context in this workspace.</p><a href="#workbook">Return to Workbook</a></section></main>;const required:Record<string,string>={workbook:'workbook.view','user-guide':'guide.view',data:'configuration.view',library:'library.view',mapping:'mapping.view',scenario:'scenario.view','data-creation':'dataset.view','simulation-creation':'simulation.view','simulation-list':'simulation.view',admin:'admin.settings','demo-setup':'demo.manage','user-management':'users.manage'};if(!can(required[page]||'workbook.view'))content=<main><section className="access-denied"><h1>Access not assigned</h1><p>Ask your administrator to add the required operation to one of your groups.</p><a href="#workbook">Return to Workbook</a></section></main>;return <WorkspaceContext.Provider value={{workspace,options:allConfig.workspace,setWorkspace:changeWorkspace}}><div className={`app-shell ${page==='library'?'has-scope':''}`}>
+<Navigation page={page}/><React.Fragment key={workspace+page+dataMode}>{content}</React.Fragment></div></WorkspaceContext.Provider>}
 ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode>
 <AuthProvider><App/></AuthProvider>
 </React.StrictMode>)

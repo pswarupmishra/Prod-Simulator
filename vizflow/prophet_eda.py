@@ -69,7 +69,7 @@ def decompose(serialized: str):
 
     records = json.loads(serialized)
     if len(records) > 10000:
-        raise ValueError("Prophet EDA supports at most 10,000 observations per KPI.")
+        raise ValueError("VizFlow AI analysis supports at most 10,000 observations per KPI.")
     frame = pd.DataFrame(records, columns=["ds", "y"])
     frame["ds"] = pd.to_datetime(frame.ds, utc=True, errors="coerce").dt.tz_localize(None)
     frame["y"] = pd.to_numeric(frame.y, errors="coerce")

@@ -10,6 +10,7 @@ from vizflow.identity import (
     AccessMembership,
     AccessSession,
     AccessUser,
+    AccessWorkspace,
     hash_password,
 )
 from vizflow.main import app
@@ -30,6 +31,7 @@ def session_user(operations=(), superadmin=False, temporary=False):
         db.add_all([group, user])
         db.flush()
         db.add(AccessMembership(user_id=user.id, group_id=group.id))
+        db.add(AccessWorkspace(user_id=user.id, workspace='Production'))
         db.commit()
         user_id, group_id = user.id, group.id
     client = TestClient(app)
@@ -138,6 +140,8 @@ def test_superadmin_and_group_user_administration():
         "password": "Initial-Reader-Password!",
         "group_ids": [group],
         "directory_id": "AD-" + uuid4().hex,
+        "contexts": [{"site": "VJNR", "process": None, "plant": None}],
+        "workspaces": ["Production"],
     }
     created = admin.post("/api/v1/admin/users", json=user)
     assert created.status_code == 201
@@ -181,6 +185,7 @@ def test_non_superadmin_cannot_delegate_admin_or_edit_superadmin():
     payload = {
         "username": uuid4().hex,
         "display_name": "Elevated user",
+        "workspaces": ["Production"],
         "password": "Temporary-Password-2026",
         "group_ids": [group],
     }

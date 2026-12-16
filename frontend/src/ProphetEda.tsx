@@ -23,15 +23,15 @@ export function ProphetEda({datasetId,kpi,Chart}:{datasetId?:string;kpi:{id:stri
   },[requested,datasetId,kpi.id])
   const chart=(labels:string[],series:EChartsOption['series']):EChartsOption=>({tooltip:{trigger:'axis',valueFormatter:value=>typeof value==='number'?value.toLocaleString(undefined,{maximumFractionDigits:2}):String(value)},legend:{bottom:0},grid:{left:65,right:20,top:25,bottom:65},xAxis:{type:'category',data:labels},yAxis:{type:'value',name:kpi.unit},series})
   return <section className="prophet-eda">
-    <h3>Prophet · Trend & seasonality</h3>
+    <h3>VizFlow AI · Trend & seasonality</h3>
     <p>Decompose saved historical {kpi.name} values using their actual timestamp spacing. This is exploratory analysis, not a future forecast or proof of seasonality.</p>
     {!requested&&<button type="button" disabled={!datasetId} onClick={()=>setRequested(true)}>Analyze trend & seasonality</button>}
-    {!datasetId&&<p>Save this dataset before running Prophet analysis.</p>}
-    {loading&&<p role="status">Fitting Prophet to the historical observations…</p>}
+    {!datasetId&&<p>Save this dataset before running VizFlow AI analysis.</p>}
+    {loading&&<p role="status">Fitting VizFlow AI to the historical observations…</p>}
     {error&&<p role="alert">{error} <button type="button" onClick={()=>setRequested(false)}>Reset analysis</button></p>}
     {result&&<>
       <p>{result.observations} numeric observations · Observed median interval: {result.cadence_days.toLocaleString(undefined,{maximumFractionDigits:3})} days. Missing values are excluded; no missing periods are invented.</p>
-      <Chart label={`${kpi.name} Prophet trend and fitted history`} options={chart(result.rows.map(row=>row.date.replace('T00:00:00','')),[
+      <Chart label={`${kpi.name} VizFlow AI trend and fitted history`} options={chart(result.rows.map(row=>row.date.replace('T00:00:00','')),[
         {name:'Actual',type:'line',showSymbol:false,data:result.rows.map(row=>row.actual),itemStyle:{color:'#a4b4d3'},lineStyle:{color:'#a4b4d3',width:1}},
         {name:'Trend',type:'line',showSymbol:false,data:result.rows.map(row=>row.trend),itemStyle:{color:'#c71618'},lineStyle:{color:'#c71618',width:3}},
         {name:'Fitted',type:'line',showSymbol:false,data:result.rows.map(row=>row.fitted),itemStyle:{color:'#213a8f'},lineStyle:{color:'#213a8f',width:2}}

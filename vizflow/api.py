@@ -5,12 +5,14 @@ from calendar import monthrange
 from datetime import date, datetime, timedelta, timezone
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, Header, HTTPException, Response, UploadFile, Request
 from openpyxl import Workbook, load_workbook
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from .auth import Principal, principal
+from .forecasting.model_parameters import PredictionOptions, ModelParameters
+from .forecasting.segment_analysis import SegmentOptions
 from .db import get_db
 from .demo import demo_status, reset_demo_database
 from .models import (
@@ -52,6 +54,8 @@ from .schemas import (
 from .services import assert_unit, catalogue, create_snapshot, validate_revision
 
 router = APIRouter(prefix="/api/v1")
+from .database_admin import router as database_admin_router
+router.include_router(database_admin_router)
 
 
 def kpi_record(kpi: KPIDefinition):
@@ -103,6 +107,7 @@ def delete_demo_data(who: Principal = Depends(principal)):
 
 @router.get("/kpi-config")
 def list_kpi_config(
+    request: Request,
     unit_id: str = "HSM-2",
     db: Session = Depends(get_db),
     who: Principal = Depends(principal),
@@ -115,9 +120,19 @@ def list_kpi_config(
             .order_by(KPIConfigOption.kind, KPIConfigOption.label)
         )
     )
-    grouped = {"category": [], "data_type": [], "unit": [], "site": [], "process": [], "plant": []}
+    grouped = {"category": [], "data_type": [], "unit": [], "site": [], "process": [], "plant": [], "workspace": []}
     for row in rows:
         grouped[row.kind].append({"id": row.id, "value": row.value, "label": row.label})
+    from .identity import ready_identity
+    identity = ready_identity(request)
+    if not identity['is_superadmin']:
+        contexts = [dict(workspace=s.workspace,site=s.site, process=s.process, plant=s.plant)
+                    for s in db.scalars(select(KPILibraryScope))]
+        grouped['allowed_contexts'] = contexts
+        grouped['workspace'] = [v for v in grouped['workspace'] if v['value'] in identity['workspaces']]
+        for kind in ('site', 'process', 'plant'):
+            values = {c[kind] for c in contexts}
+            grouped[kind] = [v for v in grouped[kind] if v['value'] in values]
     simulation = db.scalar(
         select(SimulationVariableConfig).where(
             SimulationVariableConfig.unit_id == unit_id,
@@ -211,9 +226,9 @@ def delete_kpi_config(
     if not option:
         raise HTTPException(404, "Configuration option not found")
     assert_unit(who.units, option.unit_id)
-    if option.kind in {"site", "process", "plant"}:
+    if option.kind in {"site", "process", "plant", "workspace"}:
         field = getattr(KPILibraryScope, option.kind)
-        in_use = db.scalar(
+        in_use = db.connection().scalar(
             select(KPILibraryScope.id).where(
                 KPILibraryScope.unit_id == option.unit_id, field == option.value
             ).limit(1)
@@ -224,11 +239,16 @@ def delete_kpi_config(
             "data_type": KPIDefinition.data_type,
             "unit": KPIDefinition.engineering_unit,
         }[option.kind]
-        in_use = db.scalar(
+        in_use = db.connection().scalar(
             select(KPIDefinition.id).where(
                 KPIDefinition.unit_id == option.unit_id, field == option.value
             ).limit(1)
         )
+    if option.kind == 'workspace':
+        from .identity import AccessWorkspace
+        from .db import SessionLocal
+        with SessionLocal() as identities:
+            in_use = in_use or identities.scalar(select(AccessWorkspace.user_id).where(AccessWorkspace.workspace == option.value).limit(1))
     if in_use:
         raise HTTPException(409, detail={"code": "config_option_in_use"})
     db.delete(option)
@@ -589,6 +609,7 @@ def create_kpi(
         ("site", body.site),
         ("process", body.process),
         ("plant", body.plant),
+        ("workspace", db.info.get('workspace') or 'Production'),
     }
     if not requested <= configured:
         raise HTTPException(422, detail={"code": "unconfigured_kpi_option"})
@@ -602,7 +623,7 @@ def create_kpi(
     )
     if not scope:
         scope = KPILibraryScope(
-            unit_id=unit_id, site=body.site, process=body.process, plant=body.plant
+            unit_id=unit_id, site=body.site, process=body.process, plant=body.plant, workspace=db.info.get('workspace') or 'Production'
         )
         db.add(scope)
         db.flush()
@@ -834,7 +855,7 @@ def historical_prophet_eda(
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(503, "Prophet analysis could not complete. Check the data and try again.") from exc
+        raise HTTPException(503, "VizFlow AI analysis could not complete. Check the data and try again.") from exc
 
 
 @router.post("/historical-datasets", status_code=201)
@@ -952,7 +973,7 @@ def list_simulations(db: Session = Depends(get_db), who: Principal = Depends(pri
             continue
         for simulation in simulation_group_record(db, group)["simulations"]:
             items.append({**simulation, "group_name": group.name, "group_description": group.description,
-                          "site": scope.site, "process": scope.process, "plant": scope.plant,
+                          "workspace":scope.workspace, "site": scope.site, "process": scope.process, "plant": scope.plant,
                           "input_runs": [simulation_input_run_record(run) for run in db.scalars(select(SimulationInputRun).where(SimulationInputRun.simulation_id == simulation["id"]).order_by(SimulationInputRun.created_at.desc()))]})
     return {"items": items}
 
@@ -1142,29 +1163,32 @@ def download_prediction_report(simulation_id: str, run_id: str, prediction_id: s
 
 @router.post("/simulations/{simulation_id}/input-runs/{run_id}/prediction")
 @router.post("/simulations/{simulation_id}/input-runs/{run_id}/predictions")
-def predict_input_run(simulation_id: str, run_id: str, request_key: str | None = Header(default=None, alias="Idempotency-Key", min_length=1, max_length=100), db: Session = Depends(get_db), who: Principal = Depends(principal)):
+def predict_input_run(simulation_id: str, run_id: str, body: PredictionOptions | None = None, request_key: str | None = Header(default=None, alias="Idempotency-Key", min_length=1, max_length=100), db: Session = Depends(get_db), who: Principal = Depends(principal)):
     from .forecasting.base import ProviderError
     from .forecasting.simulation_prediction import inference_lock, predict_saved_run
     from .forecasting.timesfm3_mlx import simulation_timesfm_provider
     from sqlalchemy.exc import IntegrityError
 
     simulation, run, dataset, mapping = prediction_context(db, simulation_id, run_id, who)
+    parameters = (body.parameters if body else ModelParameters()).model_dump()
     existing = db.scalar(select(SimulationRunPrediction).where(SimulationRunPrediction.input_run_id == run_id, SimulationRunPrediction.request_key == request_key)) if request_key else None
     if existing:
+        if existing.manifest.get('parameters', ModelParameters().model_dump()) != parameters:
+            raise HTTPException(409, 'This prediction request already used different model parameters. Start a new prediction.')
         return prediction_record(existing)
     if simulation.is_archived:
         raise HTTPException(409, "Archived simulations cannot run new predictions")
     if not inference_lock.acquire(blocking=False):
-        raise HTTPException(409, "TimesFM is processing another prediction. Please try again shortly.")
+        raise HTTPException(409, "VizFlow AI is processing another prediction. Please try again shortly.")
     try:
         try:
-            values, manifest = predict_saved_run(simulation_timesfm_provider(), dataset, run, mapping)
+            values, manifest = predict_saved_run(simulation_timesfm_provider(), dataset, run, mapping, parameters)
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         except ProviderError as exc:
-            raise HTTPException(503, str(exc)) from exc
+            raise HTTPException(503, "VizFlow AI prediction is unavailable. Check the model configuration and try again. No predicted values were saved.") from exc
         except Exception as exc:
-            raise HTTPException(503, "TimesFM prediction failed. Check model setup and try again. No predicted values were saved.") from exc
+            raise HTTPException(503, "VizFlow AI prediction failed. Check model setup and try again. No predicted values were saved.") from exc
         item = SimulationRunPrediction(input_run_id=run.id, prediction_code=f"PRED-{datetime.now(timezone.utc):%Y%m%d}-{uuid4().hex[:12].upper()}", request_key=request_key, values=values, manifest=manifest, created_by=who.user_id)
         db.add(item)
         try:
@@ -1174,7 +1198,30 @@ def predict_input_run(simulation_id: str, run_id: str, request_key: str | None =
             item = db.scalar(select(SimulationRunPrediction).where(SimulationRunPrediction.input_run_id == run_id, SimulationRunPrediction.request_key == request_key)) if request_key else None
             if not item:
                 raise HTTPException(409, "The run changed during prediction. Please reload.") from None
+            if item.manifest.get('parameters', ModelParameters().model_dump()) != parameters:
+                raise HTTPException(409, 'This prediction request already used different model parameters. Start a new prediction.')
         return prediction_record(item)
+    finally:
+        inference_lock.release()
+
+
+@router.post('/simulations/{simulation_id}/input-runs/{run_id}/segment-analysis')
+def segment_analysis(simulation_id: str, run_id: str, body: SegmentOptions, db: Session = Depends(get_db), who: Principal = Depends(principal)):
+    from .forecasting.segment_analysis import rolling_validation
+    from .forecasting.simulation_prediction import inference_lock
+    from .forecasting.timesfm3_mlx import simulation_timesfm_provider
+    simulation, run, dataset, mapping = prediction_context(db, simulation_id, run_id, who)
+    if simulation.is_archived:
+        raise HTTPException(409, 'Archived simulations cannot run segment analysis.')
+    if not inference_lock.acquire(blocking=False):
+        raise HTTPException(409, 'VizFlow AI is processing another prediction. Try again shortly.')
+    try:
+        try:
+            return rolling_validation(simulation_timesfm_provider(), dataset, mapping, body)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(503, 'VizFlow AI segment analysis is unavailable. Check model setup and try again.') from exc
     finally:
         inference_lock.release()
 

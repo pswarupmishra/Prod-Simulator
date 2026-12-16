@@ -12,7 +12,7 @@ def test_bootstrap_initializes_both_databases_and_preserves_existing_data(tmp_pa
     command = [sys.executable, "-m", "vizflow.cli.bootstrap"]
     subprocess.run(command, env=env, check=True, capture_output=True)
     with sqlite3.connect(primary) as connection:
-        assert connection.execute("select version_num from alembic_version").fetchone()[0] == "0023"
+        assert connection.execute("select version_num from alembic_version").fetchone()[0] == "0026"
         connection.execute("update kpi_definitions set name='Preserve this KPI' where kpi_id='slab_mt'")
     subprocess.run(command, env=env, check=True, capture_output=True)
     for path in (primary, demo):

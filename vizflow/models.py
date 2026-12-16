@@ -36,7 +36,7 @@ class RunStatus(str, enum.Enum):
 
 class KPIDefinition(Base):
     __tablename__ = "kpi_definitions"
-    __table_args__ = (UniqueConstraint("unit_id", "set_version", "kpi_id", name="uq_kpi_set"),)
+    __table_args__ = (UniqueConstraint("unit_id", "set_version", "library_scope_id", "kpi_id", name="uq_kpi_set"),)
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid4)
     unit_id: Mapped[str] = mapped_column(String(80), index=True)
     library_scope_id: Mapped[str | None] = mapped_column(ForeignKey("kpi_library_scopes.id"), index=True)
@@ -84,13 +84,14 @@ class SimulationVariableConfig(Base):
 class KPILibraryScope(Base):
     __tablename__ = "kpi_library_scopes"
     __table_args__ = (
-        UniqueConstraint("unit_id", "site", "process", "plant", name="uq_kpi_library_scope"),
+        UniqueConstraint("unit_id", "workspace", "site", "process", "plant", name="uq_kpi_library_scope"),
     )
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid4)
     unit_id: Mapped[str] = mapped_column(String(80), index=True)
     site: Mapped[str] = mapped_column(String(100), index=True)
     process: Mapped[str] = mapped_column(String(100), index=True)
     plant: Mapped[str] = mapped_column(String(100), index=True)
+    workspace: Mapped[str] = mapped_column(String(100), default="Production", server_default="Production", index=True)
 
 
 class KPIMap(Base):

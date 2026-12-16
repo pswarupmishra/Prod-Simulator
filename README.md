@@ -6,6 +6,10 @@ The interface uses JSW Steel branding with a readable, blue-led SaaS theme. Open
 
 ## Run in one command (Docker)
 
+Windows users: see the [step-by-step WSL2 guide](docs/WSL.md), including first login,
+AI checkpoint setup, persistence, updates and troubleshooting. For Docker-specific
+environment defaults use `.env.docker.example`, not a native-machine checkpoint path.
+
 Install Docker Desktop (or Docker Engine with Compose v2), clone this repository, and run from its root:
 
 ```bash
@@ -28,7 +32,7 @@ docker compose up --build -d  # rebuild and start after pulling updates
 
 If port 8080 is occupied: `WEB_PORT=8081 docker compose up --build -d` and open http://localhost:8081. Avoid `docker compose down -v` unless you intend to permanently remove the container databases.
 
-The Docker setup uses the deterministic forecasting provider. The optional Apple Silicon MLX provider is a local-host feature and is not included in the Linux container. Saved simulation run inputs are preparation data; future Y values remain pending until predictions are available.
+Simulation prediction now selects a backend for the operating system: native Apple Silicon uses MLX when installed; Linux x86/ARM, WSL2, Windows and Intel Macs use PyTorch. Docker runs Linux and therefore uses PyTorch even on an Apple Silicon host. The default image includes CPU inference. The first prediction downloads the pinned checkpoint (several GB) if downloads are enabled; it is retained in the separate `vizflow-model-cache` volume. No business observations are uploaded. CPU forecasts can take considerably longer than GPU forecasts. The legacy deterministic test provider remains available separately.
 
 ## Named users and group access
 
@@ -36,7 +40,38 @@ The first startup creates `superadmin` with the bootstrap password `ChangeMe@123
 
 After sign-in, Workbook is the landing page. In **Admin → User Management**, create groups and select their allowed operations, then create named users and assign one or more groups. Select the corresponding view operation when granting create/edit access. Permissions combine across groups and are checked on every API request, in both primary and demo mode. The built-in superadmin has all operations and cannot be deactivated or edited through the user grid. Other users can be deactivated without deleting their records. Passwords are hashed; new/reset passwords require a first-sign-in change. Use the account menu to change your password or sign out. Sessions expire after eight hours; five failed sign-ins lock that account for 15 minutes.
 
-User and group identities live in the primary database, independently of the demo workspace. An optional unique AD identity reference prepares named users for later directory mapping; **AD sign-in and synchronization are not implemented**. Group permissions currently apply to all library contexts; plant-specific access is not yet configurable. The operation catalogue includes forecast execution/results and the simulation prediction UI.
+User and group identities live in the primary database, independently of the demo workspace. An optional unique AD identity reference prepares named users for later directory mapping; **AD sign-in and synchronization are not implemented**. The operation catalogue includes forecast execution/results and the simulation prediction UI.
+
+In **Admin → User Management → Add/Edit user → Library context access**, assign one or
+more configured sites, processes or plants. A site with blank process/plant covers all its
+children; a site/process with blank plant covers all plants in that process. An exact triple
+grants only that plant context. Active named users require at least one assignment.
+Existing users without assignments retain Workbook access but see no context-specific data
+until an administrator assigns contexts. Context grants combine with group operations:
+both are required. Superadmin is unrestricted. Assignments use business dimension values
+and apply to matching contexts in both primary and demo workspaces.
+
+Workspaces are configured under **Project configuration → Workspace configuration**.
+Production, Quality, Planning and Maintenance are supplied initially; administrators can
+add more labels. Existing libraries are migrated to Production without changing IDs or
+business records. Existing named users with context assignments retain Production access.
+In User Management, select one or more workspaces for each active user in addition to their
+site/process/plant assignments. New users receive no implicit workspace grants.
+
+The library-context filter includes Workspace. The active workspace appears below the account
+icon in the page header; it can also be changed from the account menu on any page. Switching
+workspace clears open editors and reloads context-specific lists. Workspace assignments apply
+in both primary and demo databases. Superadmin may select any configured workspace.
+API callers select the active workspace with `X-Workspace`; requests are still checked against
+the user's assignments, so changing the header never grants access. With no header, named
+users default to their first assigned workspace and superadmin defaults to Production.
+Libraries are unique by Workspace + Site + Process + Plant within a project, and independent
+libraries may reuse business KPI codes. Removing an assigned or used workspace is blocked.
+
+Context dropdowns cascade through permitted combinations after sign-in. API queries and
+writes enforce the same boundaries, including indirect dataset, simulation, run, prediction
+and report IDs. Legacy unit-only records cannot be attributed to a context and are restricted
+to superadmin. Shared project-wide configuration continues to use its existing group operations.
 
 Starter groups are **Viewers**, **KPI Stewards**, **Planners**, and **Access Administrators**. Customize them or create additional groups. Only superadmin can delegate access-administration permissions. Shared context dropdown metadata is available to signed-in users so authorized workflows can load their selectors. Menu permissions refresh on window focus and every minute; API enforcement is immediate.
 
@@ -76,7 +111,7 @@ Copy `.env.example` to `.env`. The default database is `./data/vizflow.db`; both
 Providers:
 
 - `deterministic`: default, dependency-light test provider. It deliberately responds to plan changes.
-- `timesfm3_mlx`: opt-in local TimesFM 3 adapter for Apple Silicon. The downloaded TimesFM 3 weights are restricted to non-commercial, non-production use. No fallback occurs if it is unavailable.
+- `vizflow_ai` / `timesfm3_auto`: automatic native model backend selection. Existing `timesfm3_mlx` saved provider names are routed through the same auto selector for portability. The downloaded TimesFM 3 weights remain restricted to non-commercial, non-production use. Backend selection never substitutes synthetic forecasts.
 
 Real-model smoke result on the current Apple Silicon host: TimesFM 3.0.2, checkpoint revision `297aa8f81ab7e152fa70c00de64e2da596d50572`, MLX/Metal, `Y=(3,365)`, `C=(2,367)`, horizon 2, point output `(3,2)`, quantiles `(3,2,9)`, 9.85 seconds including model load. Outputs were finite and quantiles ordered. This validates integration, not forecast accuracy.
 
@@ -106,6 +141,15 @@ to inspect it. **Rerun prediction** uses all original historical data and saved 
 and saves a new prediction without overwriting earlier runs. Previous forecasts are not
 fed back as historical actuals. Retrying the same `Idempotency-Key` returns the same result;
 a fresh action/key creates another prediction run.
+
+The gear beside Run/Rerun prediction opens **Model Parameters**. Controls include history
+window (2–15,360 periods), per-KPI normalization, symmetric averaging, conditional
+non-negative outputs and predictor-edge padding. Each has a business explanation and steel
+example. **Defaults** resets the draft; **Apply to next prediction** applies it without
+changing saved results. Every prediction stores a complete parameter snapshot in its manifest;
+select a saved result and open the gear to inspect its recorded settings. Older predictions
+are explicitly marked as having no recorded settings. P10/P50/P90 and horizon remain fixed
+by the output format and saved simulation run respectively.
 The graph icon beside a selected prediction switches between its grid and a line chart.
 Choose one Y KPI (or planned X predictor) at a time. Values are min–max normalized to
 0–1 over the full historical/future range, including forecast bounds; constant series
@@ -114,12 +158,46 @@ dashed median and P10–P90 band distinguish predictions from actuals. The botto
 zooms without changing the normalization scale.
 Execution requires the `forecast.run` operation and a non-archived simulation.
 
-This integration uses the local Apple Silicon MLX backend (`pip install '.[timesfm-mlx]'`)
-and a pre-downloaded TimesFM 3 checkpoint. Set `TIMESFM_CHECKPOINT` to the local checkpoint
-directory; the pinned revision in the local Hugging Face cache is also recognized offline.
-No cloud data upload, automatic weight download, synthetic fallback, or silent imputation occurs.
-The standard Linux Docker image does not include the MLX backend and will return a setup
-error for prediction; a separate compatible model API/backend is needed there.
+Install the architecture-appropriate dependencies on a native host:
+
+```bash
+pip install -e '.[ai]'
+python -m vizflow.cli.prepare_model --download
+```
+
+The prepare command downloads the pinned checkpoint only; no business data is sent.
+Set `VIZFLOW_MODEL_CHECKPOINT` to a checkpoint directory on the current machine if
+using existing local weights. The legacy `TIMESFM_CHECKPOINT` variable remains supported;
+remove any old Mac-specific path when moving to Linux/WSL. With no path, the shared
+Hugging Face cache is used. Native installs default to offline operation after preparation.
+`VIZFLOW_MODEL_ALLOW_DOWNLOAD=true` permits downloads on first inference. Docker enables
+this by default unless overridden in .env. For offline Docker setup, prepare/cache weights
+once with `docker compose run --rm api python -m vizflow.cli.prepare_model --download`.
+
+`VIZFLOW_AI_BACKEND=auto` selects MLX on supported Apple Silicon with MLX installed,
+otherwise PyTorch. `VIZFLOW_AI_DEVICE=auto` selects CUDA when exposed and supported by
+the installed PyTorch build, otherwise CPU. Override with `cpu` or `cuda`; an explicitly
+requested but unavailable CUDA device fails clearly instead of silently changing devices.
+No automatic synthetic fallback or missing-value imputation occurs.
+
+Default Docker CPU deployment (Linux x86/ARM or WSL2 with Docker):
+
+```bash
+docker compose up --build -d
+```
+
+Optional NVIDIA CUDA deployment, requiring compatible NVIDIA drivers and container runtime:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build -d
+```
+
+The GPU override builds CUDA-enabled wheels and exposes GPUs to API/worker containers.
+WSL2 needs GPU-capable Windows drivers and Docker GPU support; without them use the
+standard CPU deployment. Allow sufficient disk space for images/checkpoint and several GB
+of RAM beyond model weights. Increase resources or reduce the model history window if
+memory is constrained. Proxy timeout is 30 minutes for model download/loading and CPU runs.
+
 The TimesFM 3 weights are for **non-commercial, non-production use only**.
 Run `python -m alembic upgrade head` before starting an existing installation.
 
@@ -156,3 +234,32 @@ vizflow-transfer dry-run
 ```
 
 Plant observations are imported through a read-only boundary. Scenarios and forecasts are stored only in VizFlow; the application never writes to MES or APS.
+# Remote PostgreSQL configuration
+
+Superadmin can configure **Admin settings → Remote PostgreSQL connection** with
+the external server hostname/IP, port, database, username, password and TLS mode.
+No PostgreSQL container is provisioned: the server must be reachable from API and
+worker containers and the database/user must already exist. TLS defaults to
+`require`; certificate-verifying modes need appropriate PostgreSQL client CA
+certificates installed/mounted in the containers.
+
+Saved settings take priority over `DATABASE_URL` (including `.env`). Only absence
+of saved settings enables environment fallback; connection failures or malformed
+saved settings do **not** switch to a different database. Blank password retains
+the saved password. Settings are stored in `data/database-connection.json` with
+owner-only permissions, never returned in API responses or committed to git.
+Protect the persistent volume and its backups as secrets (the file is not encrypted).
+
+After saving, run `docker compose restart api worker` to apply the connection.
+For a newly provisioned database use `docker compose up -d --force-recreate api worker`
+so the API bootstrap initializes the schema. This does not copy existing SQLite
+business data or user accounts; migrate these separately before switching an
+existing installation. API and worker must share the same settings volume.
+Use **Use .env settings** to remove the saved override, then restart both services.
+For manual recovery if the remote database is unavailable, remove only
+`/app/data/database-connection.json` from the persistent volume and restart.
+
+The named `vizflow-data` volume stores both `vizflow-demo.db` and the connection
+settings. Demo remains SQLite irrespective of the primary database and survives
+container restarts, rebuilds and recreation. Do not use `docker compose down -v`
+unless you intentionally want to delete persistent application/demo data.
