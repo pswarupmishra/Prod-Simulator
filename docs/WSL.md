@@ -1,5 +1,8 @@
 # Run VizFlow OpsSim on Windows with WSL2
 
+For the full business-user walkthrough (including RHEL, public demo loading,
+PDF persistence, backups and recovery), use [Setup and recovery](SETUP-AND-RECOVERY.md).
+
 ## 1. Install WSL2 and Ubuntu
 
 In **Windows PowerShell as Administrator**:

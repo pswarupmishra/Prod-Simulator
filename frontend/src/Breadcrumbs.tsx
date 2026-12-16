@@ -18,6 +18,8 @@ const routes:Record<string,{section:string;page:string;icon:IconName}>={
  '#demo-setup':{section:'Admin',page:'Demo setup',icon:'shield'},
  '#user-management':{section:'Admin',page:'User Management',icon:'shield'},
  '#user-guide':{section:'Documentation',page:'User Guide',icon:'book'},
+ '#solution-overview':{section:'Documentation',page:'Solution Overview',icon:'book'},
+ '#practical-guide':{section:'Documentation',page:'A practical guide',icon:'book'},
 }
 function Chevron(){return <svg className="crumb-chevron" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>}
 export function Breadcrumbs(){const route=routes[location.hash]||routes['#workbook'];return <nav className="breadcrumbs" aria-label="Breadcrumb"><ol><li><a href="#workbook" aria-label="Workbook home" title="Workbook home"><Icon name="home"/></a></li><li><Chevron/><span className="crumb-section"><Icon name={route.icon}/>{route.section}</span></li><li><Chevron/><span className="crumb-current" aria-current="page">{route.page}</span></li></ol></nav>}

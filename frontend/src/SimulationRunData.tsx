@@ -3,6 +3,7 @@ import {BrandStrip} from './Branding'
 import {PredictionChart} from './PredictionChart'
 import {RunCorrelation} from './RunCorrelation'
 import {SegmentAnalysis} from './SegmentAnalysis'
+import {RangeValidation} from './RangeValidation'
 import {ModelParametersDialog,defaultParameters,type Parameters} from './ModelParameters'
 import {apiFetch, PermissionButton} from './Access'
 import type {DatasetRow} from './DatasetEda'
@@ -14,7 +15,7 @@ type PredictionSummary=Omit<Prediction,'values'>
 type Props={run:{id:string;name:string;run_code:string;description:string;values:DatasetRow[]};dataset:{values:DatasetRow[];mapping?:{x_kpis:Kpi[];y_kpis:Kpi[]}};simulationName:string;simulationId:string;archived?:boolean}
 export function SimulationRunDataPanel({run,dataset,simulationName,simulationId,archived=false}:Props){
  const scrollRef=useRef<HTMLDivElement>(null)
- const [open,setOpen]=useState(false),[filter,setFilter]=useState('all'),[tab,setTab]=useState<'data'|'predictions'|'correlation'|'segments'>('data'),[prediction,setPrediction]=useState<Prediction|null>(null),[predictions,setPredictions]=useState<PredictionSummary[]>([]),[selectedId,setSelectedId]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false),[detailLoading,setDetailLoading]=useState(false),[error,setError]=useState('')
+ const [open,setOpen]=useState(false),[filter,setFilter]=useState('all'),[tab,setTab]=useState<'data'|'predictions'|'correlation'|'segments'|'validation'>('data'),[prediction,setPrediction]=useState<Prediction|null>(null),[predictions,setPredictions]=useState<PredictionSummary[]>([]),[selectedId,setSelectedId]=useState(''),[busy,setBusy]=useState(false),[loading,setLoading]=useState(false),[detailLoading,setDetailLoading]=useState(false),[error,setError]=useState('')
  const requestKey=useRef<string|null>(null)
  const [graph,setGraph]=useState(false)
  const [page,setPage]=useState(1),[pageSize,setPageSize]=useState(10)
@@ -82,7 +83,7 @@ export function SimulationRunDataPanel({run,dataset,simulationName,simulationId,
  return <><button className="run-data-button" type="button" aria-haspopup="dialog" onClick={()=>{setFilter('all');setTab('data');setGraph(false);setOpen(true)}}>Data</button>{open&&<div className="dataset-explore-backdrop"><section className={`dataset-explore-panel run-combined-data ${tab==='predictions'&&graph?'graph-mode':''}`} role="dialog" aria-modal="true" aria-label={`Data for ${run.name||run.run_code}`}>
   <BrandStrip/><header><div><h2>{run.name||run.run_code} · Data</h2><p>{simulationName} · {run.run_code}</p></div><button type="button" aria-label="Close run data" onClick={()=>setOpen(false)}>×</button></header>
   <p hidden={tab==='predictions'&&graph}>{run.description}</p><div className="run-data-summary"><span><strong>{dataset.values.length}</strong> historical periods</span><span><strong>{run.values.length}</strong> simulation periods</span><span><strong>{x.length}</strong> X predictors · <strong>{y.length}</strong> Y predictions</span></div>
-  <div className="run-prediction-tabs" role="tablist" aria-label="Run data and predictions">{(['data','predictions','correlation','segments'] as const).map(value=><button type="button" role="tab" key={value} aria-selected={tab===value} aria-controls={`run-${run.id}-${value}`} id={`run-${run.id}-${value}-tab`} onClick={()=>setTab(value)}>{value==='data'?'Data':value==='correlation'?'Correlation':value==='segments'?'Segment analysis':`Predictions (${predictions.length})`}</button>)}</div>
+  <div className="run-prediction-tabs" role="tablist" aria-label="Run data and predictions">{(['data','validation','segments','correlation','predictions'] as const).map(value=><button type="button" role="tab" key={value} aria-selected={tab===value} aria-controls={`run-${run.id}-${value}`} id={`run-${run.id}-${value}-tab`} onClick={()=>setTab(value)}>{value==='data'?'Data':value==='correlation'?'Correlation':value==='segments'?'Segment analysis':value==='validation'?'Validation':`Predictions (${predictions.length})`}</button>)}</div>
   {(tab==='data'||tab==='predictions')&&<>
   <div className="run-data-toolbar">{tab==='predictions'&&graph?<span className="prediction-chart-scope">Full timeline · historical + simulation periods</span>:<div className="run-data-filters" role="group" aria-label="Data source filter">{[['all','All data'],['Historical','Historical'],['Simulation','Simulation']].map(([value,label])=><button key={value} type="button" aria-pressed={filter===value} onClick={()=>setFilter(value)}>{label}</button>)}</div>}
   <div className="prediction-run-actions"><PermissionButton operation="forecast.run" className="primary run-predict-button" type="button" disabled={busy||loading||detailLoading||archived} onClick={predict}>{busy?'Running VizFlow AI…':predictions.length?'Rerun prediction':'Run prediction'}</PermissionButton><button type="button" className="model-parameters-button" aria-label="Model Parameters" title="Model Parameters" disabled={busy||loading||detailLoading} onClick={()=>setParametersOpen(true)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="m9 3-1 3-3 1-2 3 2 2-1 3 3 2 1 3h4l1-3 3-1 2-3-2-2 1-3-3-2-1-3z"/><circle cx="10" cy="11.5" r="3"/></svg></button></div></div>
@@ -109,5 +110,6 @@ export function SimulationRunDataPanel({run,dataset,simulationName,simulationId,
    <RunCorrelation history={dataset.values} inputs={run.values} predictions={detailLoading?undefined:prediction?.values} x={x} y={y} code={prediction?.prediction_code}/>
   </div>}
   <div hidden={tab!=='segments'} role="tabpanel" id={`run-${run.id}-segments`} aria-labelledby={`run-${run.id}-segments-tab`}><SegmentAnalysis endpoint={`${endpoint.replace(/\/predictions$/,'')}/segment-analysis`} x={x} y={y} total={dataset.values.length} parameters={parameters} archived={archived}/></div>
+  <div hidden={tab!=='validation'} role="tabpanel" id={`run-${run.id}-validation`} aria-labelledby={`run-${run.id}-validation-tab`}><RangeValidation history={dataset.values} x={x} y={y} endpoint={`${endpoint.replace(/\/predictions$/,'')}/validation`} parameters={parameters} archived={archived}/></div>
  </section></div>}</>
 }

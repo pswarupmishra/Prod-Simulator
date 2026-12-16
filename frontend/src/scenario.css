@@ -360,8 +360,8 @@
 .dataset-table-wrap{overflow-x:auto}
 .dataset-table{width:100%;border-collapse:collapse;font-size:.7rem}
 .dataset-table th{padding:9px 12px;background:#fafcfd;color:#768089;text-align:left;font-size:.62rem;letter-spacing:.03em;text-transform:uppercase;border-bottom:1px solid #dfe3e6}
-.dataset-table td{padding:11px 12px;border-bottom:1px solid #eef1f4;color:#404040;white-space:nowrap}
-.dataset-table td.dataset-description{min-width:240px;max-width:360px;white-space:normal;line-height:1.4}
+.dataset-table td{padding:11px 12px;border-bottom:1px solid #eef1f4;color:#404040;white-space:nowrap;vertical-align:top}
+.dataset-table td.dataset-description{min-width:240px;max-width:360px;white-space:normal;overflow-wrap:anywhere;word-break:normal;line-height:1.5}
 .dataset-table tr:last-child td{border-bottom:0}
 .dataset-table td:first-child strong{color:#213a8f;font-size:.72rem}
 .source-badge{display:inline-block;border-radius:3px;background:#e3fcef;color:#006644;padding:3px 6px;font-size:.58rem;font-weight:700}

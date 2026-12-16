@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from .auth import Principal, principal
 from .forecasting.model_parameters import PredictionOptions, ModelParameters
-from .forecasting.segment_analysis import SegmentOptions
+from .forecasting.segment_analysis import SegmentOptions, ValidationOptions
 from .forecasting.predictor_series import PredictorSeriesOptions
 from .db import get_db
 from .demo import demo_status, reset_demo_database
@@ -98,6 +98,30 @@ def get_demo_status(who: Principal = Depends(principal)):
 def recreate_demo_data(who: Principal = Depends(principal)):
     who.require("planner", "admin")
     return reset_demo_database(seed=True)
+
+
+@router.post('/demo/public-examples')
+def load_public_examples(who: Principal = Depends(principal)):
+    who.require('planner', 'admin')
+    from .public_demo import load_public_pack
+    try:
+        return load_public_pack()
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc)) from exc
+
+
+@router.post('/demo/public-operations')
+def load_public_operations(who: Principal = Depends(principal)):
+    who.require('planner', 'admin')
+    from .public_demo import load_operations_pack
+    try:
+        return load_operations_pack()
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(409, str(exc)) from exc
 
 
 @router.delete("/demo/data")
@@ -1181,7 +1205,9 @@ def download_prediction_report(simulation_id: str, run_id: str, prediction_id: s
         'scope': f'{scope.site} / {scope.process} / {scope.plant}',
         'x': [kpi(key) for key in mapping.x_kpi_ids], 'y': [kpi(key) for key in mapping.y_kpi_ids],
     }
-    pdf = build_management_report(context)
+    from .report_storage import saved_report
+    database_key = db.get_bind().url.render_as_string(hide_password=True)
+    pdf = saved_report(database_key, prediction.id, lambda: build_management_report(context))
     return Response(pdf, media_type='application/pdf', headers={
         'Content-Disposition': f'attachment; filename="{prediction.prediction_code}-management-report.pdf"',
         'Cache-Control': 'private, no-store',
@@ -1250,6 +1276,27 @@ def segment_analysis(simulation_id: str, run_id: str, body: SegmentOptions, db: 
             raise HTTPException(422, str(exc)) from exc
         except Exception as exc:
             raise HTTPException(503, 'VizFlow AI segment analysis is unavailable. Check model setup and try again.') from exc
+    finally:
+        inference_lock.release()
+
+
+@router.post('/simulations/{simulation_id}/input-runs/{run_id}/validation')
+def range_validation(simulation_id: str, run_id: str, body: ValidationOptions, db: Session = Depends(get_db), who: Principal = Depends(principal)):
+    from .forecasting.segment_analysis import selected_validation
+    from .forecasting.simulation_prediction import inference_lock
+    from .forecasting.timesfm3_mlx import simulation_timesfm_provider
+    simulation, run, dataset, mapping = prediction_context(db, simulation_id, run_id, who)
+    if simulation.is_archived:
+        raise HTTPException(409, 'Archived simulations cannot run validation.')
+    if not inference_lock.acquire(blocking=False):
+        raise HTTPException(409, 'VizFlow AI is processing another prediction. Try again shortly.')
+    try:
+        try:
+            return selected_validation(simulation_timesfm_provider(), dataset, mapping, body)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(503, 'VizFlow AI validation is unavailable. Check model setup and try again.') from exc
     finally:
         inference_lock.release()
 

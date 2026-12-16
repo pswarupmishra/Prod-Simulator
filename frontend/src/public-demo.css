@@ -1,0 +1,9 @@
+.public-demo-loader{margin:18px 0;border-radius:12px;overflow:hidden;background:#fff;border:1px solid #d5e2f4}.public-demo-loader>p{margin:12px 20px;font-size:13px;line-height:1.65;color:#405575}.public-demo-loader>.demo-actions{padding:14px 20px}.public-demo-loader>.simulation-success,.public-demo-loader>.config-error{margin:12px 20px}.public-demo-loader>progress{margin:10px 20px;width:calc(100% - 40px)}.demo-stats{grid-template-columns:repeat(auto-fit,minmax(105px,1fr))}
+.public-demo-loader .demo-db-head{background:linear-gradient(110deg,#e7efff,#f1f9ff)}
+.public-demo-loader .demo-db-head h2{font-family:inherit;font-size:18px;font-weight:600;color:#21377c}
+.public-demo-loader .demo-db-head p{font:inherit;font-size:13px;line-height:1.6;color:#405575}
+.public-demo-loader .table-scroll{overflow-x:auto}
+.public-demo-loader table{width:100%;border-collapse:collapse;font-size:13px}
+.public-demo-loader th,.public-demo-loader td{padding:12px 14px;text-align:left;vertical-align:top;border-bottom:1px solid #e2eaf6}
+.public-demo-loader th{background:#e8efff;color:#223875;font-size:11px;letter-spacing:.03em}
+.public-demo-loader .access-meta{display:block;margin-top:5px;color:#627189;font-size:12px}

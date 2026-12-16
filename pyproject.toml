@@ -40,7 +40,7 @@ vizflow-transfer = "vizflow.cli.transfer:main"
 include = ["vizflow*"]
 
 [tool.setuptools.package-data]
-vizflow = ["assets/*.svg"]
+vizflow = ["assets/*.svg", "assets/*.zip", "assets/*.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

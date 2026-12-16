@@ -14,6 +14,9 @@ from .models import (
     Observation,
     ScenarioDefinition,
     SimulationVariableConfig,
+    HistoricalDataset,
+    SimulationDefinition,
+    SimulationInputRun,
 )
 
 DEMO_KPIS = [
@@ -136,4 +139,8 @@ def demo_status() -> dict:
             "mappings": db.scalar(select(func.count()).select_from(KPIMap)) or 0,
             "scenarios": db.scalar(select(func.count()).select_from(ScenarioDefinition)) or 0,
             "observations": db.scalar(select(func.count()).select_from(Observation)) or 0,
+            "historical_datasets": db.scalar(select(func.count()).select_from(HistoricalDataset)) or 0,
+            "simulations": db.scalar(select(func.count()).select_from(SimulationDefinition)) or 0,
+            "input_runs": db.scalar(select(func.count()).select_from(SimulationInputRun)) or 0,
+            "data_rows": sum(len(values) for values in db.scalars(select(HistoricalDataset.values))),
         }

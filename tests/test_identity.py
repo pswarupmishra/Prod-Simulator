@@ -214,3 +214,9 @@ def test_disabled_user_and_expired_session_and_login_lockout():
         ).status_code
         == 429
     )
+def test_operation_menu_metadata_covers_current_navigation_without_new_grants():
+    from vizflow.identity import OPERATION_KEYS, OPERATION_MENUS
+    assert set(OPERATION_MENUS)==OPERATION_KEYS
+    assert 'Documentation / A practical guide' in OPERATION_MENUS['guide.view']
+    assert OPERATION_MENUS['demo.manage']==['Admin / Admin settings / Demo setup']
+    assert any('Validation' in path for path in OPERATION_MENUS['forecast.run'])

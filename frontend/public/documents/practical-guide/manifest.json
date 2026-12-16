@@ -1,0 +1,23 @@
+{
+  "pages": 18,
+  "chapters": [
+    "A practical guide",
+    "Start here: the learning journey",
+    "The public dataset and its six KPIs",
+    "How raw readings became usable history",
+    "Load and navigate the complete example pack",
+    "Establish context, configuration and library",
+    "Map predictors to outcomes",
+    "Create a scenario around business questions",
+    "Build the historical scenario dataset",
+    "Inspect data before forecasting",
+    "Create the simulation and its horizon",
+    "Prepare and save future input runs",
+    "Run a prediction and preserve the evidence",
+    "Read the actual monthly results",
+    "Use the graphical view",
+    "Validate against historical actuals",
+    "Review relationships, stability and exceptions",
+    "Reference and next exercises"
+  ]
+}

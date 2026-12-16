@@ -1,0 +1,12 @@
+Steel Industry Energy Consumption
+Sathishkumar V E, Changsun Shin, Yongyun Cho (2021).
+UCI Machine Learning Repository. DOI: https://doi.org/10.24432/C52G8C
+Source: https://archive.ics.uci.edu/dataset/851/steel+industry+energy+consumption
+License: Creative Commons Attribution 4.0 International (CC BY 4.0)
+License URL: https://creativecommons.org/licenses/by/4.0/
+The bundled ZIP is an unmodified source download retrieved 16 December 2026.
+Raw CSV SHA256: 9b1cee6f9cb9cd9df2b95814ca90a9a2ff15b7f5f1fba0fae3c643e82072eacc
+The application adapts it into daily totals, daily arithmetic mean power factors
+and maximum-load interval percentages. The original source date labels are kept.
+Five planning examples reuse the same observed facility, not five separate plants.
+Future input paths are explicitly hypothetical. No causal effects are asserted.

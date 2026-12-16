@@ -7,6 +7,7 @@ services:
       DATABASE_URL: ${DATABASE_URL:-sqlite:////app/data/vizflow.db}
       VIZFLOW_DATABASE_SETTINGS_FILE: /app/data/database-connection.json
       DEMO_DATABASE_URL: sqlite:////app/data/vizflow-demo.db
+      VIZFLOW_REPORTS_DIR: /app/data/reports
       VIZFLOW_BOOTSTRAP_PASSWORD: ${VIZFLOW_BOOTSTRAP_PASSWORD:-ChangeMe@123!}
       VIZFLOW_SECURE_COOKIES: ${VIZFLOW_SECURE_COOKIES:-false}
       VIZFLOW_AI_BACKEND: ${VIZFLOW_AI_BACKEND:-auto}
@@ -40,6 +41,7 @@ services:
       DATABASE_URL: ${DATABASE_URL:-sqlite:////app/data/vizflow.db}
       VIZFLOW_DATABASE_SETTINGS_FILE: /app/data/database-connection.json
       DEMO_DATABASE_URL: sqlite:////app/data/vizflow-demo.db
+      VIZFLOW_REPORTS_DIR: /app/data/reports
       VIZFLOW_AI_BACKEND: ${VIZFLOW_AI_BACKEND:-auto}
       VIZFLOW_AI_DEVICE: ${VIZFLOW_AI_DEVICE:-auto}
       VIZFLOW_MODEL_CHECKPOINT: ${VIZFLOW_MODEL_CHECKPOINT:-}

@@ -4,7 +4,38 @@ GenAI Operational Simulator: configure KPIs, build versioned mappings and scenar
 
 The interface uses JSW Steel branding with a readable, blue-led SaaS theme. Open **Documentation → User Guide** for the illustrated business-user setup walkthrough. Developed by VJNR MoM Team.
 
+Open **Documentation → Solution Overview** for the ten-page CIO/COO executive
+briefing and printable PDF, placed before User Guide. It includes an illustrative
+30-day HSM planning example, distribution/time-series/Monte Carlo input choices,
+validation and deployment considerations. The reproducible PDF source is
+`docs/build_solution_overview.py`; run it with the project Python environment to
+regenerate the packaged `frontend/public/documents/` artifact. The existing
+`guide.view` documentation permission covers both pages.
+
+## Public steel-energy example
+
+Open **Documentation → A practical guide** for the illustrated 18-chapter PDF and in-app reader. It covers source preparation, the six KPIs, scenario and dataset creation, simulation setup, input methods, real captured monthly prediction results and a historical validation test. The guide reports material forecast errors and distinguishes observational sensitivity from causal savings. Rebuild with `python docs/build_practical_guide.py`; the retained result snapshot and original screenshots are in `frontend/public/documents/practical-guide/`. Refresh actual example predictions only when intended with `python docs/capture_practical_results.py` after loading the public pack.
+
+For the complete five-scenario catalogue, open **Admin settings → Demo setup → Load public-data examples**. This separate additive action works offline with an attributed bundled UCI source ZIP, including in Docker. It populates 30 scoped KPI definitions, configuration options, five mappings/scenarios/groups, 15 historical datasets, 25 simulations and 100 input runs. It never resets the Demo database or writes to the primary database, and repeated loads do not duplicate the pack. Existing simulation-variable limits must permit at least three X and three Y variables; the loader does not raise configured limits automatically. Generate prediction results from each input run's Data panel.
+
+The five planning contexts under Production / PUBLIC-UCI / DAEWOO-Reference are Demand Planning, Reactive Energy, Load Scheduling, Power Quality and Operating Stability. They reuse the same observed public facility with distinct questions and mappings, rather than representing five different plants. Each context has full-year, 183-day and 90-day history, and five simulations spanning 7, 14, 30, 45 and 60-day horizons. Input sensitivities use percentage-point changes for percentage measures and relative percentage changes for energy measures. Source attribution is bundled in `vizflow/assets/steel-energy-uci.txt`.
+
+Download the ZIP from [UCI Steel Industry Energy Consumption](https://archive.ics.uci.edu/dataset/851/steel+industry+energy+consumption), then run:
+
+```bash
+python -m vizflow.cli.public_energy_example --archive /path/to/download.zip --predict
+```
+
+This additive, repeatable importer targets **Demo SQLite only**, without resetting existing records. Select Production / PUBLIC-UCI / Steel Energy / DAEWOO-Reference. The example contains six KPIs, 365 daily historical rows, one scenario, one 30-day simulation, and four named runs with saved predictions: baseline demand, power-factor sensitivity, load-mix sensitivity and electrical stress.
+
+Source: Sathishkumar V E, Shin and Cho (2021), DOI 10.24432/C52G8C, CC BY 4.0. All 35,040 quarter-hour records are checked for 96 distinct times per labelled day. The source places midnight at the end of its labelled day; aggregation preserves those labels. Electricity and reactive energy are summed; power factors are arithmetic daily means, not engineering aggregate power factors; maximum-load share is the percentage of intervals labelled Maximum_Load. CO2 is excluded because source units are ambiguous and it may duplicate the energy signal.
+
+The January 2019 input assumptions repeat the trailing four-week weekday means with explicit adjustments (percentage points, capped at 0–100). They are hypothetical, not measured future values. Use historical Validation to evaluate prediction error. Sensitivity results are observational model responses, not causal estimates or guaranteed energy/cost savings. The imported description retains source attribution and the raw CSV SHA-256.
+
 ## Run in one command (Docker)
+
+Start with the [business-user WSL/RHEL setup and recovery guide](docs/SETUP-AND-RECOVERY.md)
+for first installation, all public demo packs, safe shutdown, backups and fresh-demo recovery.
 
 Windows users: see the [step-by-step WSL2 guide](docs/WSL.md), including first login,
 AI checkpoint setup, persistence, updates and troubleshooting. For Docker-specific
@@ -254,6 +285,37 @@ vizflow-transfer dry-run
 ```
 
 Plant observations are imported through a read-only boundary. Scenarios and forecasts are stored only in VizFlow; the application never writes to MES or APS.
+# Public reference simulations
+
+## Additional cross-industry public demos
+
+In **Admin settings → Demo setup**, choose **Load cross-industry demos** for four
+additional distinct UCI sources (five including the existing steel-energy pack).
+This additive, idempotent, Demo-only loader creates 4 scenarios, 24 KPIs, 4 mappings,
+12 historical datasets, 4 groups, 20 simulations and 80 hypothetical input runs.
+Use Production / PUBLIC-UCI and choose the corresponding process/reference plant.
+
+| Reference source | Process | Retained daily history | X → Y |
+| --- | --- | --- | --- |
+| [Bike Sharing](https://archive.ics.uci.edu/dataset/275/bike+sharing+dataset), Fanaee-T (2013), DOI 10.24432/C5W894 | Mobility demand planning | 2012-01-02–2012-12-31, 365 days | Temperature index, humidity, wind → casual, registered, total rentals |
+| [Appliances Energy](https://archive.ics.uci.edu/dataset/374/appliances+energy+prediction), Candanedo (2017), DOI 10.24432/C5VC8G | Building energy planning | 2016-01-12–2016-05-26, 136 days | Outdoor temperature, humidity, wind → appliance kWh, lighting kWh, kitchen temperature |
+| [Beijing Air Quality](https://archive.ics.uci.edu/dataset/501/beijing+multi+site+air+quality+data), Chen (2017), DOI 10.24432/C5RK5G | Air quality outlook | 2013-03-01–2013-08-27, 180 days | Temperature, pressure, wind → PM2.5, PM10, NO2 |
+| [Metro Traffic](https://archive.ics.uci.edu/dataset/492/metro+interstate+traffic+volume), Hogue (2019), DOI 10.24432/C5X60B | Transport capacity planning | 2017-10-01–2018-09-30, 365 days | Temperature, rain, cloud → mean hourly traffic, peak, variability |
+
+All four sources are CC BY 4.0, public reference data, not JSW plant measurements.
+The compact offline extract and attribution ship in `vizflow/assets/public-operations.zip`,
+including the raw CSV SHA256 and exact aggregation method for each source.
+Reproduce by downloading the official UCI archives to `/private/tmp/bike.zip`,
+`appliances.zip`, `beijing.zip`, `traffic.zip`, then running
+`.venv/bin/python docs/build_public_operations.py`. No extra Docker dependency/download.
+Only consecutive retained windows are used, without imputation. Building energy
+requires 144 readings/day; Beijing and traffic require at least 18 valid hours
+(partial coverage can bias daily means). Traffic duplicate weather-label hours
+use the first source row; implausible temperature/rain records are excluded.
+Bike temperature stays a source index, not Celsius; rental totals are dependent
+on the two rental components. Each demo includes baseline/driver sensitivities,
+not causal experiments. Predictions are generated on demand, never fabricated.
+
 # Remote PostgreSQL configuration
 
 Superadmin can configure **Admin settings → Remote PostgreSQL connection** with
@@ -283,3 +345,28 @@ The named `vizflow-data` volume stores both `vizflow-demo.db` and the connection
 settings. Demo remains SQLite irrespective of the primary database and survives
 container restarts, rebuilds and recreation. Do not use `docker compose down -v`
 unless you intentionally want to delete persistent application/demo data.
+
+### Persistent PDFs and demo data
+
+- Demo database, loaded public examples, simulation inputs and saved predictions:
+  `/app/data/vizflow-demo.db` on the `vizflow-data` named volume. Bootstrap only
+  seeds a new demo database; restarting does not reset an existing one.
+- Prediction management PDFs: saved on first report download beneath
+  `/app/data/reports` (`VIZFLOW_REPORTS_DIR`), on the same persistent volume.
+  Later downloads return the original snapshot. Source databases are isolated,
+  and every download still requires access to its saved prediction.
+- Solution Overview and A practical guide PDFs, screenshots and page previews:
+  included in the web image from `frontend/public/documents`. They remain available
+  after restart/recreation without re-running document-generation scripts.
+- Offline demo source extracts are packaged in the API image; no external download
+  is needed to load examples after restart.
+
+Use `docker compose restart` or `docker compose down` followed by
+`docker compose up -d --build` **from the same Compose project directory/name**.
+Keep the named volume when upgrading, and back it up before migration. Changing
+the Compose project name selects a different volume unless the existing volume is
+explicitly reused. `down -v`, Docker volume deletion/pruning, and Demo setup's
+explicit delete/recreate controls are destructive operations, not restarts.
+Local development uses `data/reports` by default. Back up this directory and the
+demo SQLite database together; PDFs already downloaded to your computer remain
+there independently of Docker.

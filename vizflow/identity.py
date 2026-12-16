@@ -23,11 +23,11 @@ OPERATIONS = [
         "Open the planning workbook (available to every signed-in user).",
         "Overview",
     ),
-    ("guide.view", "User guide", "Read the illustrated business user guide.", "Documentation"),
+    ("guide.view", "View documentation", "Read Solution Overview, A practical guide (PDF and chapter reader), and User Guide.", "Documentation"),
     (
         "configuration.view",
         "View KPI configuration",
-        "View site, process, plant, category, type, unit and variable limits.",
+        "View workspaces, sites, processes, plants, categories, types, units and simulation-variable limits.",
         "KPI setup",
     ),
     (
@@ -73,7 +73,7 @@ OPERATIONS = [
     (
         "simulation.view",
         "View simulations",
-        "Read groups, simulations and saved run inputs.",
+        "Open Simulations Creation and Simulation List; read groups, datasets, saved run inputs, prediction history, graphs and reports.",
         "Forecast runs",
     ),
     (
@@ -91,13 +91,13 @@ OPERATIONS = [
     (
         "input.manage",
         "Create simulation run inputs",
-        "Save named future X-input grids.",
+        "Save named future input grids; populate columns manually, by distribution, time-series prediction or Monte Carlo.",
         "Forecast runs",
     ),
     (
         "forecast.run",
         "Execute forecasts",
-        "Submit and validate forecasts using the backend forecasting API.",
+        "Run/rerun predictions and execute Validation and Segment analysis. Prediction-run parameters are retained.",
         "Forecast runs",
     ),
     (
@@ -109,23 +109,40 @@ OPERATIONS = [
     (
         "admin.settings",
         "Admin settings",
-        "Access the workspace database selector.",
+        "Manage the primary/demo database selector and external PostgreSQL connection settings.",
         "Administration",
     ),
     (
         "demo.manage",
         "Demo setup",
-        "Read demo status, recreate or delete isolated demo data.",
+        "View demo status; load the additive public-data example pack, or delete/recreate isolated demo data.",
         "Administration",
     ),
     (
         "users.manage",
         "User and group management",
-        "Create users, assign groups and configure operation access.",
+        "Create named users, assign groups, workspaces and library contexts, and configure operation access.",
         "Administration",
     ),
 ]
 OPERATION_KEYS = {item[0] for item in OPERATIONS}
+
+# Display metadata only: preserve the existing operation keys and group grants.
+OPERATION_MENUS = {
+    'workbook.view': ['Overview / Workbook'],
+    'guide.view': ['Documentation / Solution Overview', 'Documentation / A practical guide', 'Documentation / User Guide'],
+    **{key: ['Project settings / KPI configuration'] for key in ['configuration.view','configuration.manage']},
+    **{key: ['Project settings / KPI Library'] for key in ['library.view','library.manage']},
+    **{key: ['Project settings / KPI Mapping'] for key in ['mapping.view','mapping.manage','mapping.delete']},
+    **{key: ['Planning / Scenario Creation'] for key in ['scenario.view','scenario.manage']},
+    **{key: ['Planning / Data Creation'] for key in ['dataset.view','dataset.manage']},
+    **{key: ['Forecast runs / Simulations Creation', 'Forecast runs / Simulation List'] for key in ['simulation.view','simulation.manage','simulation.archive','input.manage']},
+    'forecast.run': ['Forecast runs / Simulation List / Predictions', 'Forecast runs / Simulation List / Validation', 'Forecast runs / Simulation List / Segment analysis'],
+    'forecast.view': ['Forecast runs / Forecast results API (no separate menu)'],
+    'admin.settings': ['Admin / Admin settings'],
+    'demo.manage': ['Admin / Admin settings / Demo setup'],
+    'users.manage': ['Admin / User Management'],
+}
 
 
 class AccessUser(Base):
@@ -364,7 +381,7 @@ def required_operation(path, method):
     if resource == "historical-datasets":
         return "dataset.view" if read else "dataset.manage"
     if resource in {"simulations", "simulation-groups"}:
-        if path.endswith(("/prediction", "/predictions", "/segment-analysis")):
+        if path.endswith(("/prediction", "/predictions", "/segment-analysis", "/validation")):
             return "simulation.view" if read else "forecast.run"
         if read:
             return "simulation.view"
@@ -523,7 +540,9 @@ def access_catalogue(identity=Depends(identity_admin)):
     with SessionLocal() as db:
         return {
             "operations": [
-                {"key": key, "name": name, "description": desc, "section": section}
+                {"key": key, "name": name, "description": desc,
+                 "section": 'Project settings' if section=='KPI setup' else 'Admin' if section=='Administration' else section,
+                 "menus": OPERATION_MENUS[key]}
                 for key, name, desc, section in OPERATIONS
             ],
             "groups": [
